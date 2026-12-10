@@ -81,26 +81,42 @@ namespace Celine::Assets
             if (composite == nullptr || composite->getNumChildren() < 2)
                 return false;
 
-            std::vector<float> tops, bottoms;
+            const int childCount = composite->getNumChildren();
+            constexpr int stackLimit = 64;
+            float stackTops[stackLimit], stackBottoms[stackLimit];
+            std::vector<float> heapTops, heapBottoms;
+            float* tops = stackTops;
+            float* bottoms = stackBottoms;
 
-            for (int i = 0; i < composite->getNumChildren(); ++i)
+            if (childCount > stackLimit)
+            {
+                heapTops.resize((size_t) childCount);
+                heapBottoms.resize((size_t) childCount);
+                tops = heapTops.data();
+                bottoms = heapBottoms.data();
+            }
+
+            int count = 0;
+
+            for (int i = 0; i < childCount; ++i)
             {
                 const auto glyph = composite->getChild(i).getDrawableBounds();
 
                 if (glyph.isEmpty())
                     continue;
 
-                tops.push_back(glyph.getY());
-                bottoms.push_back(glyph.getBottom());
+                tops[count] = glyph.getY();
+                bottoms[count] = glyph.getBottom();
+                ++count;
             }
 
-            if (bottoms.size() < 2)
+            if (count < 2)
                 return false;
 
-            const auto middleOf = [](std::vector<float>& values)
+            const auto middleOf = [count](float* values)
             {
-                const auto middle = values.begin() + (std::ptrdiff_t)(values.size() / 2);
-                std::nth_element(values.begin(), middle, values.end());
+                auto* middle = values + (count / 2);
+                std::nth_element(values, middle, values + count);
                 return *middle;
             };
 

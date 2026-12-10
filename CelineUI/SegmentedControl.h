@@ -102,7 +102,7 @@ namespace Celine
             // Width is very nearly proportional to height, so one measurement is one
             // correction, and a control that paints on every mouse move cannot afford to
             // search for the size it wants.
-            if (widest > room)
+            if (widest > 0.0f && room > 0.0f && widest > room)
                 label.setHeight (juce::jmax (7.5f, label.getHeight() * room / widest));
 
             for (int i = 0; i < segments.size(); ++i)

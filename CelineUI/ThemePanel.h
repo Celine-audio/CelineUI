@@ -88,11 +88,13 @@ namespace Celine
         friend class Row;
 
         void openPickerFor (Theme::Role, juce::Rectangle<int> swatchOnScreen);
+        void detachPicker();
 
-        /** Which row's swatch the open picker belongs to, and the box holding it. Only
-            one is ever open, so one of each is enough -- and the box is dismissed when
-            this panel goes, or the picker would outlive the listener it reports to. */
+        /** Which row's swatch the open picker belongs to, its selector and the box holding
+            it. Only one is ever open, and both are detached from this panel and its
+            lookAndFeel before dismissing, since CallOutBox::dismiss() deletes asynchronously. */
         Theme::Role picking = Theme::Role::count;
+        juce::Component::SafePointer<juce::ColourSelector> pickerSelector;
         juce::Component::SafePointer<juce::CallOutBox> picker;
 
         void importTheme();
@@ -117,18 +119,22 @@ namespace Celine
             a modal box over the whole window. */
         void report (const juce::String& message);
 
+        /** The group headings, drawn inside the scrolled rows container so scrolling
+            always repaints them in lockstep with their rows. */
+        struct Heading { juce::String text; juce::Rectangle<int> bounds; };
+
+        struct RowsContainer final : public juce::Component
+        {
+            std::vector<Heading> headings;
+            void paint (juce::Graphics& g) override;
+        };
+
         juce::Label title, subtitle;
 
         juce::Viewport scroller;
-        juce::Component rows;
+        RowsContainer rows;
 
         std::vector<std::unique_ptr<Row>> colourRows;
-
-        /** The group headings, drawn by the panel rather than being components of their
-            own: they carry no behaviour, and a Label apiece is a hundred components
-            for a hundred words. */
-        struct Heading { juce::String text; juce::Rectangle<int> bounds; };
-        std::vector<Heading> headings;
 
         juce::TextButton importButton { juce::String::fromUTF8 ("Import\xe2\x80\xa6") };
         juce::TextButton exportButton { juce::String::fromUTF8 ("Export\xe2\x80\xa6") };
@@ -146,6 +152,13 @@ namespace Celine
         /** True while this panel is the one writing to the palette, so its own change
             message does not send it round rebuilding the rows it has just edited. */
         bool editing = false;
+
+        /** Temporary message (e.g. "Loaded ...", "Saved ...") preserved across the async
+            ChangeBroadcaster callback triggered by that same action. */
+        juce::String pinnedStatus;
+
+        /** Tooltips for this standalone dialog window (it has no parent editor). */
+        juce::TooltipWindow tooltips { this, 600 };
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ThemePanel)
     };

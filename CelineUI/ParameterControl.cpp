@@ -146,6 +146,7 @@ void ParameterControl::applyColours()
     slider.setColour (juce::Slider::textBoxTextColourId, Theme::text());
     slider.setColour (juce::Slider::textBoxHighlightColourId, Theme::accent().withAlpha (0.3f));
     slider.setColour (juce::Slider::rotarySliderFillColourId, Theme::colour (fillRole));
+    slider.setColour (juce::Slider::trackColourId, Theme::colour (fillRole));
     slider.setColour (juce::Slider::rotarySliderOutlineColourId, Theme::line());
 
     slider.refreshTextBoxColours();

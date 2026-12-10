@@ -138,19 +138,21 @@ namespace Celine
             if (icon == nullptr)
                 return;
 
-            auto drawn = icon->createCopy();
-
-            // The mark's own colour, unless the button was given one. An icon in the
-            // toolbar is the same kind of thing as the logo beside it -- a white shape
-            // on the chrome -- and giving the two separate pickers meant setting one
-            // colour twice to keep them looking like they belonged together.
+            // The mark's own colour, unless the button was given one. Tint in-place only
+            // when the resolved colour changes so paintButton never deep-copies the SVG tree.
             const auto idle = iconColour.value_or (Theme::headerText());
+            const auto targetColour = ! usable                        ? Theme::textDisabled()
+                                    : active || highlighted || down ? idle.brighter (0.3f)
+                                                                    : idle;
 
-            Assets::tint (*drawn, ! usable                        ? Theme::textDisabled()
-                                  : active || highlighted || down ? idle.brighter (0.3f)
-                                                                  : idle);
-            drawn->drawWithin (g, bounds.reduced (bounds.getWidth() * iconInset),
-                               juce::RectanglePlacement::centred, 1.0f);
+            if (! lastTintColour.has_value() || *lastTintColour != targetColour)
+            {
+                Assets::tint (*icon, targetColour);
+                lastTintColour = targetColour;
+            }
+
+            icon->drawWithin (g, bounds.reduced (bounds.getWidth() * iconInset),
+                              juce::RectanglePlacement::centred, 1.0f);
         }
 
         /** How much air to leave around the glyph, as a fraction of the button's
@@ -173,6 +175,7 @@ namespace Celine
     private:
         float cornerRadius = Theme::cornerRadius;
         std::unique_ptr<juce::Drawable> icon;
+        std::optional<juce::Colour> lastTintColour;
         std::optional<juce::Colour> activeColour;
         std::optional<juce::Colour> iconColour;
         bool active = false;

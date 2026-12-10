@@ -129,10 +129,23 @@ void ThemePanel::Row::mouseDown (const juce::MouseEvent& event)
         owner.openPickerFor (role, localAreaToGlobal (swatch));
 }
 
+void ThemePanel::RowsContainer::paint (juce::Graphics& g)
+{
+    g.setColour (Theme::comment());
+    g.setFont (Fonts::light (10.0f));
+
+    for (const auto& heading : headings)
+        if (! heading.bounds.isEmpty())
+            g.drawText (heading.text, heading.bounds, juce::Justification::bottomLeft, false);
+}
+
 //==============================================================================
 ThemePanel::ThemePanel()
 {
+    Theme::palette().refreshFromDisk();
+
     setLookAndFeel (&lookAndFeel);
+    tooltips.setOpaque (false);
 
     title.setText ("Theme", juce::dontSendNotification);
     title.setFont (Fonts::logo (22.0f));
@@ -158,7 +171,7 @@ ThemePanel::ThemePanel()
         if (currentGroup != entry.group)
         {
             currentGroup = entry.group;
-            headings.push_back ({ currentGroup.toUpperCase(), {} });
+            rows.headings.push_back ({ currentGroup.toUpperCase(), {} });
         }
 
         auto row = std::make_unique<Row> ((Theme::Role) i, *this);
@@ -204,13 +217,31 @@ ThemePanel::ThemePanel()
 
 ThemePanel::~ThemePanel()
 {
-    // Before anything else: the picker is a desktop window of its own and would
-    // otherwise report a colour to a listener that has gone.
-    if (picker != nullptr)
-        picker->dismiss();
+    // Detach listener and lookAndFeel before dismissing: CallOutBox::dismiss() deletes
+    // asynchronously on the message loop, after this panel and its lookAndFeel are gone.
+    detachPicker();
 
     Theme::palette().removeChangeListener (this);
     setLookAndFeel (nullptr);
+}
+
+void ThemePanel::detachPicker()
+{
+    if (pickerSelector != nullptr)
+    {
+        pickerSelector->removeChangeListener (this);
+        pickerSelector->setLookAndFeel (nullptr);
+        pickerSelector = nullptr;
+    }
+
+    if (picker != nullptr)
+    {
+        picker->setLookAndFeel (nullptr);
+        picker->dismiss();
+        picker = nullptr;
+    }
+
+    picking = Theme::Role::count;
 }
 
 //==============================================================================
@@ -223,6 +254,7 @@ void ThemePanel::changeListenerCallback (juce::ChangeBroadcaster* source)
     {
         if (picking != Theme::Role::count)
         {
+            pinnedStatus.clear();
             editing = true;
             Theme::palette().set (picking, selector->getCurrentColour().withAlpha (1.0f));
             editing = false;
@@ -243,6 +275,7 @@ void ThemePanel::changeListenerCallback (juce::ChangeBroadcaster* source)
     lookAndFeel.applyPalette();
     sendLookAndFeelChange();
     repaint();
+    rows.repaint();
 }
 
 void ThemePanel::applyColours()
@@ -268,11 +301,19 @@ void ThemePanel::refreshRows()
 
     const auto unsaved = Theme::palette().hasUnsavedChanges();
 
-    status.setText (unsaved                      ? juce::String ("Unsaved changes")
-                    : Theme::palette().isShipped() ? juce::String ("Shipped colours")
-                    : name.isNotEmpty()            ? name
-                                                   : juce::String ("Saved"),
-                    juce::dontSendNotification);
+    if (pinnedStatus.isNotEmpty())
+    {
+        status.setText (pinnedStatus, juce::dontSendNotification);
+        pinnedStatus.clear();
+    }
+    else
+    {
+        status.setText (unsaved                        ? juce::String ("Unsaved changes")
+                        : Theme::palette().isShipped() ? juce::String ("Shipped colours")
+                        : name.isNotEmpty()            ? name
+                                                       : juce::String ("Saved"),
+                        juce::dontSendNotification);
+    }
 
     // Lit only while there is something to keep, so the button says whether it has
     // anything to do rather than sitting there inviting a pointless write.
@@ -281,12 +322,14 @@ void ThemePanel::refreshRows()
 
 void ThemePanel::report (const juce::String& message)
 {
+    pinnedStatus = message;
     status.setText (message, juce::dontSendNotification);
 }
 
 //==============================================================================
 void ThemePanel::openPickerFor (Theme::Role role, juce::Rectangle<int> swatchOnScreen)
 {
+    detachPicker();
     picking = role;
 
     // JUCE's own picker, in the kit's call-out box -- which the look and feel already
@@ -316,6 +359,7 @@ void ThemePanel::openPickerFor (Theme::Role role, juce::Rectangle<int> swatchOnS
     // a time, so `picking` is enough to know which colour is moving, and there is no
     // object whose lifetime has to be threaded through the call-out box.
     selector->addChangeListener (this);
+    pickerSelector = selector.get();
 
     picker = &juce::CallOutBox::launchAsynchronously (std::move (selector),
                                                       swatchOnScreen, nullptr);
@@ -333,8 +377,11 @@ void ThemePanel::importTheme()
 
     chooser->launchAsync (juce::FileBrowserComponent::openMode
                               | juce::FileBrowserComponent::canSelectFiles,
-                          [this] (const juce::FileChooser& browser)
+                          [safe = juce::Component::SafePointer<ThemePanel> (this)] (const juce::FileChooser& browser)
                           {
+                              if (safe == nullptr)
+                                  return;
+
                               const auto file = browser.getResult();
 
                               if (! file.existsAsFile())
@@ -343,11 +390,9 @@ void ThemePanel::importTheme()
                               const auto result = Theme::palette().loadFrom (file);
 
                               if (result.wasOk())
-                                  report ("Loaded " + file.getFileName());
+                                  safe->report ("Loaded " + file.getFileName());
                               else
-                              {
-                                  report (result.getErrorMessage());
-                              }
+                                  safe->report (result.getErrorMessage());
                           });
 }
 
@@ -355,7 +400,7 @@ void ThemePanel::exportTheme()
 {
     const auto suggested = Theme::palette().getName().isNotEmpty()
                              ? Theme::palette().getName()
-                             : juce::String (JucePlugin_Name).toLowerCase();
+                             : juce::String::fromUTF8 (JucePlugin_Name).toLowerCase();
 
     chooser = std::make_unique<juce::FileChooser> (
         "Save this theme",
@@ -367,22 +412,28 @@ void ThemePanel::exportTheme()
     chooser->launchAsync (juce::FileBrowserComponent::saveMode
                               | juce::FileBrowserComponent::canSelectFiles
                               | juce::FileBrowserComponent::warnAboutOverwriting,
-                          [this] (const juce::FileChooser& browser)
+                          [safe = juce::Component::SafePointer<ThemePanel> (this)] (const juce::FileChooser& browser)
                           {
+                              if (safe == nullptr)
+                                  return;
+
                               const auto file = browser.getResult();
 
                               if (file.getFullPathName().isEmpty())
                                   return;
 
-                              // The file it was saved as becomes the theme's name, so
-                              // it comes back carrying it rather than as "Edited".
-                              Theme::palette().setName (file.getFileNameWithoutExtension());
+                              // Write with the chosen filename as the exported theme's name
+                              // without dirtying the live palette's unsaved state.
+                              auto data = Theme::palette().toVar();
 
-                              const auto result = Theme::palette().saveTo (file);
+                              if (auto* obj = data.getDynamicObject())
+                                  obj->setProperty ("name", file.getFileNameWithoutExtension());
 
-                              report (result.wasOk() ? "Saved " + file.getFileName()
-                                                     : result.getErrorMessage());
+                              const auto json = juce::JSON::toString (data, false);
+                              const bool ok = file.replaceWithText (json, false, false, "\n");
 
+                              safe->report (ok ? "Saved " + file.getFileName()
+                                               : "Could not write " + file.getFileName());
                           });
 }
 
@@ -422,28 +473,6 @@ void ThemePanel::paint (juce::Graphics& g)
 
     g.setColour (Theme::consoleBackground());
     g.fillRoundedRectangle (panel.toFloat(), Theme::cornerRadius);
-
-    // Clipped to the list they belong to.
-    //
-    // These are painted here rather than by the scrolled component, in its coordinates
-    // shifted by the scroll position -- so without this a heading scrolled past the top
-    // carries on being drawn above the list, over the subtitle and the footer. It showed
-    // up as headings appearing in the middle of the window whenever something made the
-    // panel repaint under the colour picker.
-    {
-        const juce::Graphics::ScopedSaveState clipped (g);
-        g.reduceClipRegion (scroller.getBounds());
-
-        g.setColour (Theme::comment());
-        g.setFont (Fonts::light (10.0f));
-
-        for (const auto& heading : headings)
-            if (! heading.bounds.isEmpty())
-                g.drawText (heading.text,
-                            heading.bounds.translated (scroller.getX() - scroller.getViewPositionX(),
-                                                       scroller.getY() - scroller.getViewPositionY()),
-                            juce::Justification::bottomLeft, false);
-    }
 }
 
 void ThemePanel::resized()
@@ -488,8 +517,8 @@ void ThemePanel::resized()
         {
             currentGroup = group;
 
-            if (heading < headings.size())
-                headings[heading++].bounds = { gap, y, width - gap * 2, headingHeight - 6 };
+            if (heading < rows.headings.size())
+                rows.headings[heading++].bounds = { gap, y, width - gap * 2, headingHeight - 6 };
 
             y += headingHeight;
         }

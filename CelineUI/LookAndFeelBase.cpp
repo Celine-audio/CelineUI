@@ -188,7 +188,8 @@ void LookAndFeelBase::drawRotarySlider (juce::Graphics& g, int x, int y, int wid
     // and inferred the same way rather than declared, so a parameter cannot be given
     // a bipolar range and a unipolar arc.
     const auto bipolar = slider.getMinimum() < 0.0 && slider.getMaximum() > 0.0;
-    const auto origin = bipolar ? (rotaryStartAngle + rotaryEndAngle) * 0.5f : rotaryStartAngle;
+    const auto zeroProportion = bipolar ? (float) slider.valueToProportionOfLength (0.0) : 0.0f;
+    const auto origin = rotaryStartAngle + zeroProportion * (rotaryEndAngle - rotaryStartAngle);
 
     arc (origin, angle, slider.isEnabled() ? slider.findColour (juce::Slider::rotarySliderFillColourId)
                                            : Theme::textDisabled());
@@ -285,8 +286,7 @@ void LookAndFeelBase::drawVerticalSlider (juce::Graphics& g, juce::Rectangle<flo
 
     if (bipolar)
     {
-        const auto span = slider.getMaximum() - slider.getMinimum();
-        const auto zero = (float) ((0.0 - slider.getMinimum()) / span);
+        const auto zero = (float) slider.valueToProportionOfLength (0.0);
 
         origin = track.getBottom() - zero * track.getHeight();
 
@@ -725,9 +725,14 @@ juce::Rectangle<int> LookAndFeelBase::getTooltipBoundsForComponent (const juce::
     // the gap between the two.
     auto bounds = size.withPosition (componentArea.getRight(), componentArea.getY() - size.getHeight());
 
-    // No room above: below and to the right instead.
+    // No room on the right: flip to the left of the control so constrainedWithin()
+    // doesn't shove the tooltip back over the pointer and dismiss it immediately.
+    if (bounds.getRight() > parentArea.getRight())
+        bounds.setX (componentArea.getX() - size.getWidth());
+
+    // No room above: below instead, keeping the chosen horizontal side.
     if (bounds.getY() < parentArea.getY())
-        bounds.setPosition (componentArea.getRight(), componentArea.getBottom());
+        bounds.setY (componentArea.getBottom());
 
     return bounds.constrainedWithin (parentArea);
 }
