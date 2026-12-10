@@ -93,7 +93,7 @@ TEST_CASE ("The windows draw in the page's look", "[ui][windows]")
     {
         Shown<Celine::Lean::AboutPage> about;
         WARN (save (render (about.page), "window-about.png").getFullPathName());
-        CHECK (stuckColours (about.page).isEmpty());
+        CHECK (stuckColours (about.page).joinIntoString (", ") == "");
     }
 
     SECTION ("Theme")
