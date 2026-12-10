@@ -33,7 +33,7 @@
     The native title bar is kept: dragging, closing and the window menu behave as every other
     window on the machine does, which a plugin's own title bar never quite manages.
 
-    LEAN's windows, in place of the house's `AboutPanel` and `ThemePanel`. They reach the plugin
+    LEAN's windows, in place of VITALO's `AboutPanel` and `ThemePanel`. They reach the plugin
     only where the house's do: its `PluginLookAndFeel`, its `ProductInfo` and its artwork.
 */
 namespace Celine::Lean

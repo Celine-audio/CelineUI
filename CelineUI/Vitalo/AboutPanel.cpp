@@ -1,15 +1,15 @@
 #include "AboutPanel.h"
 
-#include "EmbeddedAssets.h"
-#include "Fonts.h"
-#include "Theme.h"
+#include <CelineUI/EmbeddedAssets.h>
+#include <CelineUI/Fonts.h>
+#include <CelineUI/Theme.h>
 
 #include "ProductInfo.h"
 
 #include <cmath>
 
-using namespace Celine;
-
+namespace Celine::Vitalo
+{
 namespace
 {
     /** The About window's prose. One string rather than a stack of labels: a licence
@@ -435,3 +435,4 @@ void AboutPanel::changeListenerCallback (juce::ChangeBroadcaster*)
     sendLookAndFeelChange();
     repaint();
 }
+} // namespace Celine::Vitalo

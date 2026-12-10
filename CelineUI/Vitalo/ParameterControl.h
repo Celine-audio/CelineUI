@@ -1,10 +1,12 @@
 #pragma once
 
-#include "Theme.h"
+#include <CelineUI/Theme.h>
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+namespace Celine::Vitalo
+{
 /**
     A named, editable control bound to an APVTS parameter: the name above, the slider
     below, and the slider's own text box as the readout.
@@ -131,3 +133,4 @@ public:
                   const juce::String& parameterID,
                   const juce::String& displayName);
 };
+} // namespace Celine::Vitalo

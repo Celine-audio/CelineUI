@@ -1,13 +1,13 @@
 #include "ThemePanel.h"
 
-#include "EmbeddedAssets.h"
-#include "Fonts.h"
-#include "Theme.h"
+#include <CelineUI/EmbeddedAssets.h>
+#include <CelineUI/Fonts.h>
+#include <CelineUI/Theme.h>
 
 #include "ProductInfo.h"
 
-using namespace Celine;
-
+namespace Celine::Vitalo
+{
 namespace
 {
     constexpr int rowHeight = 34;
@@ -642,7 +642,7 @@ namespace
     };
 }
 
-void Celine::showThemeWindow (juce::Component* associatedComponent)
+void showThemeWindow (juce::Component* associatedComponent)
 {
     auto* panel = new ThemePanel();
     auto* window = new ThemeWindow (panel, associatedComponent);
@@ -652,3 +652,4 @@ void Celine::showThemeWindow (juce::Component* associatedComponent)
 
     panel->close.onClick = [window] { window->closeButtonPressed(); };
 }
+} // namespace Celine::Vitalo

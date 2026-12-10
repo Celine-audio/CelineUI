@@ -1,13 +1,13 @@
 #pragma once
 
-#include "EmbeddedAssets.h"
-#include "Theme.h"
+#include <CelineUI/EmbeddedAssets.h>
+#include <CelineUI/Theme.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <optional>
 
-namespace Celine
+namespace Celine::Vitalo
 {
     //==========================================================================
     /**
@@ -184,4 +184,4 @@ namespace Celine
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IconButton)
     };
-} // namespace Celine
+} // namespace Celine::Vitalo

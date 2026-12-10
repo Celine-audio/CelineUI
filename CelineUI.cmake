@@ -33,13 +33,35 @@ target_include_directories(CelineUI INTERFACE "${CMAKE_CURRENT_LIST_DIR}")
 # their own: ThemeReachTests renders the plugin's whole editor, so it only means
 # anything compiled against one.
 set(CELINE_UI_TESTS
-    "${CMAKE_CURRENT_LIST_DIR}/tests/SegmentedControlTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeReachTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/PluginOverridesTests.cpp")
 
+# VITALO, the house's first look, worn by Céline and GALLERY: Jura, rounded corners, the purple
+# accent. Its About window, theme editor, icon buttons, knobs and faders and segmented control.
+# Opt-in, as LEAN is:
+#
+#     target_link_libraries(SharedCode INTERFACE CelineUIVitalo)
+#     target_sources(Tests PRIVATE ${CELINE_UI_VITALO_TESTS})
+#
+# Its sources live in CelineUI/Vitalo, in namespace Celine::Vitalo. What it draws everything
+# else with -- LookAndFeelBase, the fonts, the theme's shipped values -- is the house's, above,
+# because LEAN is built on the same base.
+add_library(CelineUIVitalo INTERFACE)
+
+file(GLOB CelineUIVitaloSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/CelineUI/Vitalo/*.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/CelineUI/Vitalo/*.h")
+
+target_sources(CelineUIVitalo INTERFACE ${CelineUIVitaloSources})
+target_link_libraries(CelineUIVitalo INTERFACE CelineUI)
+
+set(CELINE_UI_VITALO_TESTS
+    "${CMAKE_CURRENT_LIST_DIR}/tests/Vitalo/WindowTests.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/tests/Vitalo/SegmentedControlTests.cpp")
+
 # LEAN, the look AURA and PHONICS share: neutral greys, square corners, Inter labels, JetBrains
-# Mono numbers. Opt-in, so a plugin in the house look compiles none of it:
+# Mono numbers. Opt-in, so a plugin in VITALO compiles none of it:
 #
 #     target_link_libraries(SharedCode INTERFACE CelineUILean)
 #     target_sources(Tests PRIVATE ${CELINE_UI_LEAN_TESTS})

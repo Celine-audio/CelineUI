@@ -4,6 +4,8 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+namespace Celine::Vitalo
+{
 /**
     The About window: what this is, who wrote it, and under what terms.
 
@@ -61,3 +63,4 @@ private:
 
 /** Opens the About window as a resizable, self-deleting dialog. */
 void showAboutWindow (juce::Component* associatedComponent);
+} // namespace Celine::Vitalo

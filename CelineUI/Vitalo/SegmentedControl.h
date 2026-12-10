@@ -1,13 +1,13 @@
 #pragma once
 
-#include "Fonts.h"
-#include "Theme.h"
+#include <CelineUI/Fonts.h>
+#include <CelineUI/Theme.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
 
-namespace Celine
+namespace Celine::Vitalo
 {
     //==========================================================================
     /**
@@ -214,4 +214,4 @@ namespace Celine
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SegmentedControl)
     };
-} // namespace Celine
+} // namespace Celine::Vitalo

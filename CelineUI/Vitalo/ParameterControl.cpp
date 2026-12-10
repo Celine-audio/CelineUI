@@ -1,11 +1,11 @@
 #include "ParameterControl.h"
 
 #include "ui/PluginLookAndFeel.h"
-#include "Fonts.h"
-#include "Theme.h"
+#include <CelineUI/Fonts.h>
+#include <CelineUI/Theme.h>
 
-using namespace Celine;
-
+namespace Celine::Vitalo
+{
 namespace
 {
     constexpr int nameGap = 2;
@@ -197,3 +197,4 @@ FaderControl::FaderControl (juce::AudioProcessorValueTreeState& state,
     // identity rather than the label style everything else uses.
     setNameFont (Fonts::logo (12.0f), displayName.toLowerCase());
 }
+} // namespace Celine::Vitalo

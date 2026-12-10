@@ -1,19 +1,19 @@
 # CelineUI
 
 The house interface shared by every Céline Audio plugin.
-Theming and the theme editor, the base look and feel, fonts and asset lookup, the
-About window, and the few widgets every plugin draws with.
+Theming, the base look and feel, fonts and asset lookup, and the two looks a plugin
+wears, each in a folder of its own: VITALO (Céline, GALLERY) and LEAN (AURA, PHONICS).
 
 ## Features
 
 | | |
 |---|---|
-| **Theming** | `Theme.h`, `ThemeRoles.h`, `ThemePalette.h/.cpp`, `ThemePanel.h/.cpp` |
+| **Theming** | `Theme.h`, `ThemeRoles.h`, `ThemePalette.h/.cpp` |
 | **Look and feel** | `LookAndFeelBase.h/.cpp` |
 | **Assets and type** | `EmbeddedAssets.h/.cpp`, `Fonts.h/.cpp` |
-| **Widgets** | `IconButton.h`, `AboutPanel.h/.cpp`, `ParameterControl.h/.cpp`, `SegmentedControl.h` |
 | **Identity** | `HouseOverrides.h` (faces and corner radius, optional per plugin) |
-| **Tests** | `tests/ThemeTests.cpp`, `tests/ThemeReachTests.cpp`, `tests/PluginOverridesTests.cpp`, `tests/SegmentedControlTests.cpp` |
+| **Tests** | `tests/ThemeTests.cpp`, `tests/ThemeReachTests.cpp`, `tests/PluginOverridesTests.cpp` |
+| **VITALO** | `Vitalo/`: the house's first look, opt-in. See "VITALO" below |
 | **LEAN** | `Lean/`: a second look, opt-in. See "LEAN" below |
 
 ## Using it from a plugin
@@ -87,12 +87,34 @@ plugin missing one does not compile, which is the point.
 
 For the kit's tests, also `tests/helpers/test_helpers.h` and `source/PluginEditor.h`.
 
+## VITALO
+
+The house's first look, for the plugins drawn in it (Céline and GALLERY): Jura, rounded corners,
+the purple accent. Its own parts live in `CelineUI/Vitalo`, in namespace `Celine::Vitalo`, and a
+plugin in LEAN compiles none of them.
+
+| | |
+|---|---|
+| **Windows** | `AboutPanel.h/.cpp` (`AboutPanel`, `showAboutWindow`), `ThemePanel.h/.cpp` (`ThemePanel`, `showThemeWindow`) |
+| **Widgets** | `IconButton.h`, `ParameterControl.h/.cpp` (`KnobControl`, `FaderControl`), `SegmentedControl.h` |
+| **Tests** | `tests/Vitalo/WindowTests.cpp` (writes `vitalo-about.png`, `vitalo-theme.png`), `tests/Vitalo/SegmentedControlTests.cpp` |
+
+What it draws everything else with stays in the house's folder, because LEAN stands on it too:
+`LookAndFeelBase` (VITALO's menus, fields and buttons, which LEAN's look and feel overrides),
+the fonts, `HouseOverrides.h`'s defaults (Jura, the corner radius) and the shipped values in
+`ThemeRoles.h`. A VITALO plugin keeps the house's five files as they are and adds:
+
+```cmake
+target_link_libraries(SharedCode INTERFACE CelineUI CelineUIVitalo)
+target_sources(Tests PRIVATE ${CELINE_UI_TESTS} ${CELINE_UI_VITALO_TESTS})
+```
+
 ## LEAN
 
 A second look, opt-in, for the plugins drawn in it (AURA and PHONICS): neutral greys, square
 corners, Inter labels in spaced capitals, JetBrains Mono for every number, and the accent only
 for what is selected or being touched. Everything it is lives in `CelineUI/Lean`, in namespace
-`Celine::Lean`, and a plugin in the house look compiles none of it.
+`Celine::Lean`, and a plugin in VITALO compiles none of it.
 
 | | |
 |---|---|
@@ -202,9 +224,9 @@ and children that must exist by then.
 - **The assets.** The fonts and format marks above are duplicated in every plugin's
   `assets/`, and belong here with the code that loads them. That needs a rule for a
   plugin file with the same name as a kit file, since lookup is by filename.
-- **The namespace.** The kit is at global scope except `Theme`, `Assets` and `Fonts`,
-  which are under `Celine`. Worth unifying, as a change of its own: it touches every
-  call site in every plugin.
+- **The namespace.** The two looks are under `Celine::Vitalo` and `Celine::Lean`, and
+  `Theme`, `Assets` and `Fonts` under `Celine`, but `LookAndFeelBase` is still at global
+  scope. Worth moving, as a change of its own: every plugin's look and feel derives from it.
 
 ## Licence
 

@@ -12,7 +12,7 @@
     theme at paint time, so both are silent failures if a snapshot crept in.
 */
 #include <CelineUI/Fonts.h>
-#include <CelineUI/SegmentedControl.h>
+#include <CelineUI/Vitalo/SegmentedControl.h>
 #include <CelineUI/Theme.h>
 
 #include <catch2/catch_test_macros.hpp>
@@ -22,7 +22,7 @@ namespace
 {
     /** A press at a point, with nothing else going on -- no drag, no modifiers, one
         click. Enough for a control whose whole input is "where". */
-    void press (Celine::SegmentedControl& control, juce::Point<float> position)
+    void press (Celine::Vitalo::SegmentedControl& control, juce::Point<float> position)
     {
         const auto now = juce::Time::getCurrentTime();
 
@@ -53,7 +53,7 @@ namespace
 
 TEST_CASE ("A press selects the segment under it", "[celineui]")
 {
-    Celine::SegmentedControl control (sixChoices(), 0);
+    Celine::Vitalo::SegmentedControl control (sixChoices(), 0);
     control.setSize (600, 32);
 
     std::vector<int> announcements;
@@ -87,7 +87,7 @@ TEST_CASE ("The segment already chosen stays quiet", "[celineui]")
 {
     // This is the property that makes it a group rather than a row of toggles, and the
     // one a host would notice: pressing the current choice must not send it again.
-    Celine::SegmentedControl control (sixChoices(), 3);
+    Celine::Vitalo::SegmentedControl control (sixChoices(), 3);
     control.setSize (600, 32);
 
     auto calls = 0;
@@ -113,7 +113,7 @@ TEST_CASE ("The segment already chosen stays quiet", "[celineui]")
 
 TEST_CASE ("Exactly one segment is drawn as the chosen one", "[celineui]")
 {
-    Celine::SegmentedControl control (sixChoices(), 2);
+    Celine::Vitalo::SegmentedControl control (sixChoices(), 2);
     control.setSize (600, 32);
 
     juce::Image image (juce::Image::ARGB, 600, 32, true);
@@ -175,7 +175,7 @@ TEST_CASE ("A disabled group is drawn dimmed and does not answer", "[celineui]")
     // The speaker row is disabled for the bass cabinets, whose driver is part of their
     // design. It has to stay on screen -- a row that vanishes is a row nobody can find
     // again -- but it must neither take a press nor look as though it would.
-    Celine::SegmentedControl control (sixChoices(), 2);
+    Celine::Vitalo::SegmentedControl control (sixChoices(), 2);
     control.setSize (600, 32);
 
     auto calls = 0;
@@ -226,7 +226,7 @@ TEST_CASE ("Labels share one size, fitted to the narrowest segment", "[celineui]
     // Nine capsule names across a narrow window: the labels scale down together rather
     // than clipping, so a long name stays inside its own segment. Measured as ink: no
     // pixel of the label in the chosen segment strays past that segment's edges.
-    Celine::SegmentedControl control ({ "Condenser 6", "Condenser 5", "Condenser 4" }, 1);
+    Celine::Vitalo::SegmentedControl control ({ "Condenser 6", "Condenser 5", "Condenser 4" }, 1);
     control.setSize (150, 28);
 
     juce::Image image (juce::Image::ARGB, 150, 28, true);
@@ -265,7 +265,7 @@ TEST_CASE ("An empty or shrinking group draws nothing and coalesces", "[celineui
     // Both happen in use: the physics tab has six cabinets and six microphones, but a
     // control rebuilt with fewer choices must not keep a selection that no longer
     // exists, and an empty one must not draw.
-    Celine::SegmentedControl control ({}, 4);
+    Celine::Vitalo::SegmentedControl control ({}, 4);
     CHECK (control.getSelected() == 0);
     control.setSize (200, 30);
 

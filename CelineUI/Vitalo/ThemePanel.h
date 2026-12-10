@@ -1,7 +1,7 @@
 #pragma once
 
 #include "ui/PluginLookAndFeel.h"
-#include "ThemePalette.h"
+#include <CelineUI/ThemePalette.h>
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <juce_gui_extra/juce_gui_extra.h>   // the colour picker
@@ -9,7 +9,7 @@
 #include <memory>
 #include <vector>
 
-namespace Celine
+namespace Celine::Vitalo
 {
     //==========================================================================
     /**
@@ -165,4 +165,4 @@ namespace Celine
 
     /** Opens the theme editor as a resizable, self-deleting dialog. */
     void showThemeWindow (juce::Component* associatedComponent);
-} // namespace Celine
+} // namespace Celine::Vitalo
