@@ -1,6 +1,7 @@
 #include "helpers/test_helpers.h"
 
 #include <CelineUI/Lean/Windows.h>
+#include <CelineUI/LookAndFeelBase.h>
 #include <CelineUI/ThemePalette.h>
 #include <ui/PluginLookAndFeel.h>
 
@@ -49,6 +50,12 @@ namespace
             palette().set ((Role) i, movedFrom (juce::Colour (info()[i].shipped)));
 
         palette().sendSynchronousChangeMessage();
+
+        // What the window does on a theme change: the look re-reads what JUCE is told rather
+        // than asks for, then every child hears of it.
+        if (auto* look = dynamic_cast<LookAndFeelBase*> (&c.getLookAndFeel()))
+            look->applyPalette();
+
         c.sendLookAndFeelChange();
 
         const auto shot = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
@@ -70,6 +77,9 @@ namespace
 
         palette().reset();
         palette().sendSynchronousChangeMessage();
+
+        if (auto* look = dynamic_cast<LookAndFeelBase*> (&c.getLookAndFeel()))
+            look->applyPalette();
 
         return stuck;
     }

@@ -503,6 +503,7 @@ namespace Celine::Lean
 
         notices.setMultiLine (true, true);
         notices.setReadOnly (true);
+        notices.setCaretVisible (false);   // read, never typed in
         notices.setScrollbarsShown (true);
         notices.setCaretVisible (false);
 
