@@ -37,3 +37,25 @@ set(CELINE_UI_TESTS
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeReachTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/PluginOverridesTests.cpp")
+
+# LEAN, the look AURA and PHONICS share: neutral greys, square corners, Inter labels, JetBrains
+# Mono numbers. Opt-in, so a plugin in the house look compiles none of it:
+#
+#     target_link_libraries(SharedCode INTERFACE CelineUILean)
+#     target_sources(Tests PRIVATE ${CELINE_UI_LEAN_TESTS})
+#
+# Its sources live in CelineUI/Lean, which the house glob above does not reach. README.md says
+# what a LEAN plugin provides besides the house's five files.
+add_library(CelineUILean INTERFACE)
+
+file(GLOB CelineUILeanSources CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/CelineUI/Lean/*.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/CelineUI/Lean/*.h")
+
+target_sources(CelineUILean INTERFACE ${CelineUILeanSources})
+target_link_libraries(CelineUILean INTERFACE CelineUI)
+
+set(CELINE_UI_LEAN_TESTS
+    "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/WindowTests.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/UpdateCheckTests.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/NumberBoxTests.cpp")

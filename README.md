@@ -14,6 +14,7 @@ About window, and the few widgets every plugin draws with.
 | **Widgets** | `IconButton.h`, `AboutPanel.h/.cpp`, `ParameterControl.h/.cpp`, `SegmentedControl.h` |
 | **Identity** | `HouseOverrides.h` (faces and corner radius, optional per plugin) |
 | **Tests** | `tests/ThemeTests.cpp`, `tests/ThemeReachTests.cpp`, `tests/PluginOverridesTests.cpp`, `tests/SegmentedControlTests.cpp` |
+| **LEAN** | `Lean/`: a second look, opt-in. See "LEAN" below |
 
 ## Using it from a plugin
 
@@ -85,6 +86,55 @@ plugin missing one does not compile, which is the point.
   `asio-compatible.png` for standalone plugins.
 
 For the kit's tests, also `tests/helpers/test_helpers.h` and `source/PluginEditor.h`.
+
+## LEAN
+
+A second look, opt-in, for the plugins drawn in it (AURA and PHONICS): neutral greys, square
+corners, Inter labels in spaced capitals, JetBrains Mono for every number, and the accent only
+for what is selected or being touched. Everything it is lives in `CelineUI/Lean`, in namespace
+`Celine::Lean`, and a plugin in the house look compiles none of it.
+
+| | |
+|---|---|
+| **Typography and spacing** | `Style.h/.cpp`: `medium`, `bold`, `heavy`, `mono`, `spaced`, `upper`, `Space`, `drawMasthead` |
+| **Controls** | `Controls.h/.cpp`: `Segments`, `Toggle`, `NumberBox`, `ParameterBox`, `Chooser`, `Crumbs`, `BarSlider`, `NumberField`, `OutputFader`, `PaintedButton`, `ClickAway`, `Sheet`, `drawField` |
+| **Look and feel** | `LookAndFeel.h/.cpp`: `LeanLookAndFeel`, the menus, fields, tooltips and call-outs |
+| **Windows** | `Windows.h/.cpp`: one frame (`WindowPage`) and its buttons (`WindowButton`); About (`AboutPage`), the theme editor (`ThemePage`), and every question (`showPrompt`) |
+| **Updates** | `UpdateCheck.h/.cpp` (once per launch, GitHub's latest release, off until the user says yes) and `UpdatePrompts.h/.cpp` (the two questions, for an editor to hold) |
+| **Colours** | `LeanThemeRoles.h` (the `ph*` greys and the value fill, and LEAN's values for the shared roles), `LeanTheme.h` (their accessors) |
+| **Identity** | `LeanHouseOverrides.h` (square corners, Inter) |
+| **Tests** | `tests/Lean/WindowTests.cpp`, `tests/Lean/UpdateCheckTests.cpp`, `tests/Lean/NumberBoxTests.cpp` |
+
+A LEAN plugin links it and adds its tests:
+
+```cmake
+target_link_libraries(SharedCode INTERFACE CelineUI CelineUILean)
+target_sources(Tests PRIVATE ${CELINE_UI_TESTS} ${CELINE_UI_LEAN_TESTS})
+```
+
+and its five files say so, each in a line or two:
+
+- **`PluginThemeRoles.h`**: `CELINE_LEAN_THEME_ROLES (X, "<group>")` at the head of
+  `CELINE_PLUGIN_THEME_ROLES`, and `CELINE_PLUGIN_SHARED_ROLE_VALUES` as
+  `CELINE_LEAN_SHARED_ROLE_VALUES`. The group is the heading the theme editor lists the greys under.
+- **`PluginTheme.h`**: `#include <CelineUI/Lean/LeanTheme.h>`.
+- **`PluginHouseOverrides.h`**: `#include <CelineUI/Lean/LeanHouseOverrides.h>`.
+- **`ui/PluginLookAndFeel.h`**: `class PluginLookAndFeel : public Celine::Lean::LeanLookAndFeel {};`,
+  with anything only that plugin draws differently overridden there. The windows own one.
+- **`ProductInfo.h`**: as for the house; `repositoryUrl` is also where the update check asks.
+
+Plus `Inter-Bold.ttf`, `Inter-Medium.ttf` and `Inter-ExtraBold.ttf` in its `assets/`, and on
+Linux `NEEDS_CURL TRUE` and `JUCE_USE_CURL=1` for the update check's https.
+
+An editor holds a `Celine::Lean::UpdatePrompts`, calls its `poll()` from a timer and adds its
+`menuItem()` to the settings menu; opens About and the theme editor with `showAboutWindow` and
+`showThemeWindow`; and draws its toolbar with `drawMasthead`. The plugins bring the namespace
+into their own with one line, `namespace Ui { using namespace Celine::Lean; }`, and write
+`Ui::NumberBox` as before.
+
+**The `ph*` names stay.** They are PHONICS's, where the look was first drawn, and a role's name is
+its key in every theme ever saved. One name in every LEAN plugin is also what lets a theme saved
+in one load into another and move the same greys.
 
 ## Working on the kit
 
