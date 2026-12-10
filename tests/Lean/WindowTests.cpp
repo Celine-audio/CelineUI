@@ -60,20 +60,25 @@ namespace
 
         const auto shot = c.createComponentSnapshot (c.getLocalBounds(), true, 1.0f);
 
-        std::map<juce::uint32, int> counts;
+        // How many pixels of each colour, and the box round them, so a failure says where to look.
+        std::map<juce::uint32, std::pair<int, juce::Rectangle<int>>> counts;
         {
             const juce::Image::BitmapData data (shot, juce::Image::BitmapData::readOnly);
 
             for (int y = 0; y < shot.getHeight(); ++y)
                 for (int x = 0; x < shot.getWidth(); ++x)
-                    ++counts[data.getPixelColour (x, y).getARGB()];
+                {
+                    auto& [count, box] = counts[data.getPixelColour (x, y).getARGB()];
+                    box = count++ == 0 ? juce::Rectangle<int> (x, y, 1, 1) : box.getUnion ({ x, y, 1, 1 });
+                }
         }
 
         juce::StringArray stuck;
 
         for (size_t i = 0; i < numRoles; ++i)
-            if (auto it = counts.find (juce::Colour (info()[i].shipped).getARGB()); it != counts.end() && it->second > 20)
-                stuck.add (info()[i].key);
+            if (auto it = counts.find (juce::Colour (info()[i].shipped).getARGB()); it != counts.end() && it->second.first > 20)
+                stuck.add (juce::String (info()[i].key) + " (" + juce::String (it->second.first) + " px in "
+                           + it->second.second.toString() + ")");
 
         palette().reset();
         palette().sendSynchronousChangeMessage();
