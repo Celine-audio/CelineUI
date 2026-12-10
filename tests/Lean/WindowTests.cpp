@@ -42,7 +42,7 @@ namespace
     /** The shipped colours still on screen once every role has been moved, by name. Only roles
         that cover a few pixels count: one pixel of a shipped grey is an anti-aliased edge between
         two moved ones, not a colour somebody forgot. */
-    juce::StringArray stuckColours (juce::Component& c)
+    juce::StringArray stuckColours (juce::Component& c, const juce::RectangleList<int>& asSupplied = {})
     {
         using namespace Celine::Theme;
 
@@ -68,6 +68,11 @@ namespace
             for (int y = 0; y < shot.getHeight(); ++y)
                 for (int x = 0; x < shot.getWidth(); ++x)
                 {
+                    // Other people's artwork keeps its own colours, and its anti-aliasing can land
+                    // on a shipped grey by coincidence -- Linux's renderer does, on the LV2 mark.
+                    if (asSupplied.containsPoint ({ x, y }))
+                        continue;
+
                     auto& [count, box] = counts[data.getPixelColour (x, y).getARGB()];
                     box = count++ == 0 ? juce::Rectangle<int> (x, y, 1, 1) : box.getUnion ({ x, y, 1, 1 });
                 }
@@ -108,7 +113,7 @@ TEST_CASE ("The windows draw in the page's look", "[ui][windows]")
     {
         Shown<Celine::Lean::AboutPage> about;
         WARN (save (render (about.page), "window-about.png").getFullPathName());
-        CHECK (stuckColours (about.page).joinIntoString (", ") == "");
+        CHECK (stuckColours (about.page, about.page.getMarkAreas()).joinIntoString (", ") == "");
     }
 
     SECTION ("Theme")

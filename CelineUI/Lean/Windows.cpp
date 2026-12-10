@@ -543,6 +543,16 @@ namespace Celine::Lean
         applyColours();
     }
 
+    juce::RectangleList<int> AboutPage::getMarkAreas() const
+    {
+        juce::RectangleList<int> areas;
+
+        for (const auto& mark : marks)
+            areas.add (mark.bounds);
+
+        return areas;
+    }
+
     void AboutPage::layoutContent (juce::Rectangle<int> area, juce::Rectangle<int>)
     {
         auto left = area.removeFromLeft (aboutColumn);

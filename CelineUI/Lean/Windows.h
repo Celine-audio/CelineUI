@@ -161,6 +161,10 @@ namespace Celine::Lean
 
         enum { defaultWidth = 880, defaultHeight = 600, minimumWidth = 820, minimumHeight = 480 };
 
+        /** Where other people's marks are drawn, in this page's coordinates: artwork shown as
+            supplied, which no theme is meant to reach. */
+        juce::RectangleList<int> getMarkAreas() const;
+
     protected:
         void layoutContent (juce::Rectangle<int>, juce::Rectangle<int>) override;
         void paintContent (juce::Graphics&) override;
