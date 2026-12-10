@@ -66,6 +66,11 @@ namespace Celine::UpdateCheck
         static juce::File defaultSettingsFile();
         static juce::PropertiesFile::Options settingsOptions();
 
+        /** Points every Preferences made with the default constructor at `file` instead, so a
+            test suite never writes the answers of the person running it. Empty goes back to
+            the real file. A plugin whose own test redirect covers this file calls it from there. */
+        static void useFileForTesting (const juce::File& file);
+
         /** Off unless the user enabled it. */
         bool isEnabled() const;
         void setEnabled (bool shouldCheck);

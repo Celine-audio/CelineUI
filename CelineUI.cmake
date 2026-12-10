@@ -35,10 +35,12 @@ target_include_directories(CelineUI INTERFACE "${CMAKE_CURRENT_LIST_DIR}")
 set(CELINE_UI_TESTS
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/ThemeReachTests.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/tests/PluginOverridesTests.cpp")
+    "${CMAKE_CURRENT_LIST_DIR}/tests/PluginOverridesTests.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/tests/UpdateCheckTests.cpp")
 
 # VITALO, the house's first look, worn by Céline and GALLERY: Jura, rounded corners, the purple
-# accent. Its About window, theme editor, icon buttons, knobs and faders and segmented control.
+# accent. Its windows (About, theme editor, prompts), icon buttons, knobs and faders and segmented
+# control.
 # Opt-in, as LEAN is:
 #
 #     target_link_libraries(SharedCode INTERFACE CelineUIVitalo)
@@ -79,5 +81,4 @@ target_link_libraries(CelineUILean INTERFACE CelineUI)
 
 set(CELINE_UI_LEAN_TESTS
     "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/WindowTests.cpp"
-    "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/UpdateCheckTests.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/tests/Lean/NumberBoxTests.cpp")

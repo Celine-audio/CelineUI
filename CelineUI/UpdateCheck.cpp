@@ -78,9 +78,13 @@ namespace Celine::UpdateCheck
             {
                 juce::WebInputStream request (latestReleaseApi(), false);
 
-                // GitHub requires a User-Agent. It names the product only.
+                // GitHub requires a User-Agent. It names the product only, by its repository,
+                // which is ASCII where the product's name may not be ("Celine", not "Céline").
+                const auto repository = juce::String (ProductInfo::repositoryUrl).trimCharactersAtEnd ("/")
+                                            .fromLastOccurrenceOf ("/", false, false);
+
                 request.withExtraHeaders ("Accept: application/vnd.github+json\r\n"
-                                          "User-Agent: " + productName() + "-update-check")
+                                          "User-Agent: " + repository + "-update-check")
                     .withConnectionTimeout (timeoutMs);
 
                 // Published before the exit check, so the destructor either sees the flag
@@ -149,7 +153,8 @@ namespace Celine::UpdateCheck
 
     juce::String productName()
     {
-        return PRODUCT_NAME_WITHOUT_VERSION;
+        // UTF-8: "Céline" is not ASCII, and juce::String reads a bare char* as ASCII.
+        return juce::String::fromUTF8 (PRODUCT_NAME_WITHOUT_VERSION);
     }
 
     juce::Array<int> parseVersion (const juce::String& text)
@@ -238,7 +243,23 @@ namespace Celine::UpdateCheck
         return settingsOptions().getDefaultFile();
     }
 
-    Preferences::Preferences() : settingsFile (defaultSettingsFile())
+    namespace
+    {
+        /** Set by useFileForTesting. */
+        juce::File& fileForTesting()
+        {
+            static juce::File file;
+            return file;
+        }
+    }
+
+    void Preferences::useFileForTesting (const juce::File& file)
+    {
+        fileForTesting() = file;
+    }
+
+    Preferences::Preferences()
+        : settingsFile (fileForTesting() != juce::File{} ? fileForTesting() : defaultSettingsFile())
     {
     }
 

@@ -12,7 +12,9 @@ wears, each in a folder of its own: VITALO (Céline, GALLERY) and LEAN (AURA, PH
 | **Look and feel** | `LookAndFeelBase.h/.cpp` |
 | **Assets and type** | `EmbeddedAssets.h/.cpp`, `Fonts.h/.cpp` |
 | **Identity** | `HouseOverrides.h` (faces and corner radius, optional per plugin) |
-| **Tests** | `tests/ThemeTests.cpp`, `tests/ThemeReachTests.cpp`, `tests/PluginOverridesTests.cpp` |
+| **Skins** | `Skin.h`: the windows every skin draws -- About, the theme editor, a question -- and the one shape each opens with. See "Skins" below |
+| **Updates** | `UpdateCheck.h/.cpp` (once per launch, GitHub's latest release, off until the user says yes) and `UpdatePrompts.h/.cpp` (the two questions, for an editor to hold, in the skin's prompt) |
+| **Tests** | `tests/ThemeTests.cpp`, `tests/ThemeReachTests.cpp`, `tests/PluginOverridesTests.cpp`, `tests/UpdateCheckTests.cpp` |
 | **VITALO** | `Vitalo/`: the house's first look, opt-in. See "VITALO" below |
 | **LEAN** | `Lean/`: a second look, opt-in. See "LEAN" below |
 
@@ -87,6 +89,32 @@ plugin missing one does not compile, which is the point.
 
 For the kit's tests, also `tests/helpers/test_helpers.h` and `source/PluginEditor.h`.
 
+## Skins
+
+A skin is a look: VITALO and LEAN. Each is free in how its windows look and not in which windows
+there are. `Skin.h` names them, and each skin declares its set beside the functions:
+
+```cpp
+inline constexpr Celine::Skin skin { &showAboutWindow, &showThemeWindow, &showPrompt };
+```
+
+which is also what holds their signatures still: a window that drifts stops compiling. The house's
+own machinery opens windows only through a `Skin`, so it works in every skin without knowing which.
+
+**The update check is the house's, not a skin's.** An editor holds one and names its skin:
+
+```cpp
+Celine::UpdatePrompts updates { *this, Celine::Vitalo::skin };   // or Ui::skin, in LEAN
+```
+
+calls `updates.poll()` from a timer it already runs, and adds `updates.menuItem()` to its settings
+menu. An editor with questions of its own asks them first and polls this only while none is open;
+one that reports the checks being turned on or off sets `onChecksChanged`. The words of the two
+questions are the same in every plugin. The answer is kept per machine in
+`<company folder>/<product>.settings`, under keys every plugin has always used, and the check
+asks GitHub about the repository in `ProductInfo::repositoryUrl`. On Linux it needs
+`NEEDS_CURL TRUE` and `JUCE_USE_CURL=1` for https.
+
 ## VITALO
 
 The house's first look, for the plugins drawn in it (Céline and GALLERY): Jura, rounded corners,
@@ -95,9 +123,9 @@ plugin in LEAN compiles none of them.
 
 | | |
 |---|---|
-| **Windows** | `AboutPanel.h/.cpp` (`AboutPanel`, `showAboutWindow`), `ThemePanel.h/.cpp` (`ThemePanel`, `showThemeWindow`) |
+| **Windows** | `Windows.h/.cpp`: the skin's set (`skin`) and every question (`showPrompt`, `PromptPanel`); `AboutPanel.h/.cpp` (`AboutPanel`, `showAboutWindow`), `ThemePanel.h/.cpp` (`ThemePanel`, `showThemeWindow`) |
 | **Widgets** | `IconButton.h`, `ParameterControl.h/.cpp` (`KnobControl`, `FaderControl`), `SegmentedControl.h` |
-| **Tests** | `tests/Vitalo/WindowTests.cpp` (writes `vitalo-about.png`, `vitalo-theme.png`), `tests/Vitalo/SegmentedControlTests.cpp` |
+| **Tests** | `tests/Vitalo/WindowTests.cpp` (writes `vitalo-about.png`, `vitalo-theme.png`, `vitalo-prompt.png`), `tests/Vitalo/SegmentedControlTests.cpp` |
 
 What it draws everything else with stays in the house's folder, because LEAN stands on it too:
 `LookAndFeelBase` (VITALO's menus, fields and buttons, which LEAN's look and feel overrides),
@@ -121,11 +149,10 @@ for what is selected or being touched. Everything it is lives in `CelineUI/Lean`
 | **Typography and spacing** | `Style.h/.cpp`: `medium`, `bold`, `heavy`, `mono`, `spaced`, `upper`, `Space`, `drawMasthead` |
 | **Controls** | `Controls.h/.cpp`: `Segments`, `Toggle`, `NumberBox`, `ParameterBox`, `Chooser`, `Crumbs`, `BarSlider`, `NumberField`, `OutputFader`, `PaintedButton`, `ClickAway`, `Sheet`, `drawField` |
 | **Look and feel** | `LookAndFeel.h/.cpp`: `LeanLookAndFeel`, the menus, fields, tooltips and call-outs |
-| **Windows** | `Windows.h/.cpp`: one frame (`WindowPage`) and its buttons (`WindowButton`); About (`AboutPage`), the theme editor (`ThemePage`), and every question (`showPrompt`) |
-| **Updates** | `UpdateCheck.h/.cpp` (once per launch, GitHub's latest release, off until the user says yes) and `UpdatePrompts.h/.cpp` (the two questions, for an editor to hold) |
+| **Windows** | `Windows.h/.cpp`: the skin's set (`skin`); one frame (`WindowPage`) and its buttons (`WindowButton`); About (`AboutPage`), the theme editor (`ThemePage`), and every question (`showPrompt`) |
 | **Colours** | `LeanThemeRoles.h` (the `ph*` greys and the value fill, and LEAN's values for the shared roles), `LeanTheme.h` (their accessors) |
 | **Identity** | `LeanHouseOverrides.h` (square corners, Inter) |
-| **Tests** | `tests/Lean/WindowTests.cpp`, `tests/Lean/UpdateCheckTests.cpp`, `tests/Lean/NumberBoxTests.cpp` |
+| **Tests** | `tests/Lean/WindowTests.cpp`, `tests/Lean/NumberBoxTests.cpp` |
 
 A LEAN plugin links it and adds its tests:
 
@@ -145,11 +172,9 @@ and its five files say so, each in a line or two:
   with anything only that plugin draws differently overridden there. The windows own one.
 - **`ProductInfo.h`**: as for the house; `repositoryUrl` is also where the update check asks.
 
-Plus `Inter-Bold.ttf`, `Inter-Medium.ttf` and `Inter-ExtraBold.ttf` in its `assets/`, and on
-Linux `NEEDS_CURL TRUE` and `JUCE_USE_CURL=1` for the update check's https.
+Plus `Inter-Bold.ttf`, `Inter-Medium.ttf` and `Inter-ExtraBold.ttf` in its `assets/`.
 
-An editor holds a `Celine::Lean::UpdatePrompts`, calls its `poll()` from a timer and adds its
-`menuItem()` to the settings menu; opens About and the theme editor with `showAboutWindow` and
+An editor holds the house's `UpdatePrompts` with `Ui::skin` (see "Skins"); opens About and the theme editor with `showAboutWindow` and
 `showThemeWindow`; and draws its toolbar with `drawMasthead`. The plugins bring the namespace
 into their own with one line, `namespace Ui { using namespace Celine::Lean; }`, and write
 `Ui::NumberBox` as before.

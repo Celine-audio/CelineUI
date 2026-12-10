@@ -2,15 +2,17 @@
 
 #include <CelineUI/Vitalo/AboutPanel.h>
 #include <CelineUI/Vitalo/ThemePanel.h>
+#include <CelineUI/Vitalo/Windows.h>
 #include <CelineUI/Theme.h>
 #include <CelineUI/ThemePalette.h>
 
 #include <catch2/catch_test_macros.hpp>
 
 /*
-    VITALO's two windows, drawn without opening them: a desktop window is not something a test
+    VITALO's windows, drawn without opening them: a desktop window is not something a test
     runner on a build machine can be relied on to have. Each is written to the temp folder as a
-    picture to look at, vitalo-about.png and vitalo-theme.png, at the size its window opens at.
+    picture to look at -- vitalo-about.png, vitalo-theme.png and vitalo-prompt.png -- at the size
+    its window opens at.
 */
 namespace
 {
@@ -48,4 +50,46 @@ TEST_CASE ("VITALO's theme editor draws", "[ui][windows]")
     ThemePanel theme;
     theme.setSize (ThemePanel::fixedWidth, ThemePanel::defaultHeight);
     CHECK (save (theme, "vitalo-theme.png").existsAsFile());
+}
+
+TEST_CASE ("VITALO's prompt draws", "[ui][windows]")
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+
+    Celine::Vitalo::PromptPanel prompt ("Update available", "GALLERY 1.5.0 is out. You have 1.4.0.",
+                                        { "Download", "Remind me later", "Turn off update checks" }, {});
+    REQUIRE (prompt.getWidth() > 0);
+    CHECK (save (prompt, "vitalo-prompt.png").existsAsFile());
+}
+
+TEST_CASE ("VITALO's prompt is answered once, and closing it is an answer", "[ui][windows]")
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+
+    juce::Array<int> answers;
+    const auto record = [&] (int choice) { answers.add (choice); };
+
+    {
+        Celine::Vitalo::PromptPanel prompt ("", "Words.", { "Yes", "No" }, record);
+        prompt.choose (1);
+        prompt.choose (0);
+    }
+
+    CHECK (answers == juce::Array<int> { 1 });
+
+    // Closed without an answer: the window deletes its content.
+    answers.clear();
+    {
+        Celine::Vitalo::PromptPanel prompt ("Question", "Words.", { "Yes", "No" }, record);
+    }
+
+    CHECK (answers == juce::Array<int> { -1 });
+}
+
+TEST_CASE ("Every skin offers the house's windows", "[ui][windows]")
+{
+    // The set is a constant: a skin whose window changed shape would not have compiled.
+    CHECK (Celine::Vitalo::skin.showPrompt == &Celine::Vitalo::showPrompt);
+    CHECK (Celine::Vitalo::skin.showAboutWindow != nullptr);
+    CHECK (Celine::Vitalo::skin.showThemeWindow != nullptr);
 }

@@ -4,6 +4,8 @@
 #include "ui/PluginLookAndFeel.h"   // the plugin's, by name, as the kit's own windows use it
 #include "Style.h"
 
+#include <CelineUI/Skin.h>
+
 #include <juce_gui_extra/juce_gui_extra.h>   // the colour picker
 
 #include <functional>
@@ -253,4 +255,7 @@ namespace Celine::Lean
     juce::DocumentWindow* showPrompt (juce::Component* around, const juce::String& windowTitle,
                                       const juce::String& sectionTitle, const juce::String& message,
                                       const juce::StringArray& choices, std::function<void (int)> onChoice = {});
+
+    /** LEAN's set of the house's windows, for what opens them without knowing the skin. */
+    inline constexpr Celine::Skin skin { &showAboutWindow, &showThemeWindow, &showPrompt };
 }

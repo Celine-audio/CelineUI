@@ -1,5 +1,5 @@
 #include "helpers/test_helpers.h"
-#include <CelineUI/Lean/UpdateCheck.h>
+#include <CelineUI/UpdateCheck.h>
 #include <ProductInfo.h>
 #include <catch2/catch_test_macros.hpp>
 

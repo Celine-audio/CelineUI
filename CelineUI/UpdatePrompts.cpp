@@ -1,9 +1,8 @@
 #include "UpdatePrompts.h"
 
 #include "UpdateCheck.h"
-#include "Windows.h"
 
-namespace Celine::Lean
+namespace Celine
 {
     namespace
     {
@@ -17,7 +16,7 @@ namespace Celine::Lean
         }
     }
 
-    UpdatePrompts::UpdatePrompts (juce::Component& owner) : editor (owner)
+    UpdatePrompts::UpdatePrompts (juce::Component& owner, const Skin& look) : editor (owner), skin (look)
     {
     }
 
@@ -51,13 +50,17 @@ namespace Celine::Lean
         // Whether to look for a newer version once each time the plugin starts.
         juce::PopupMenu::Item item ("Check for updates at launch");
         item.isTicked = UpdateCheck::Preferences().isEnabled();
-        item.setAction ([wasOn = item.isTicked]
+        // The callback copied, not `this`: a menu can outlive the editor that opened it.
+        item.setAction ([changed = onChecksChanged, wasOn = item.isTicked]
         {
             UpdateCheck::Preferences().setEnabled (! wasOn);
 
             // This launch too, if it has not checked already.
             if (! wasOn)
                 startIfEnabled();
+
+            if (changed)
+                changed (! wasOn);
         });
 
         return item;
@@ -76,13 +79,17 @@ namespace Celine::Lean
 
         const auto name = UpdateCheck::productName();
 
-        openPrompt = showPrompt (
+        openPrompt = skin.showPrompt (
             &editor, name + " updates", "Check for updates?",
             "Check for a newer version of " + name + " when it starts?\n\n"
+                "Once per launch, " + name + " asks GitHub for its newest release and tells you if it "
+                "is newer than the one you have. Nothing about you or your sessions is sent.\n\n"
                 "You can change this later in the settings menu.",
             { "Check for updates", "No thanks" },
-            [] (int choice)
+            [this] (int choice)
             {
+                // `this` is safe: the prompt goes before this does (see the destructor), and
+                // closing it then answers -1, which touches nothing.
                 if (choice != 0)
                     return;
 
@@ -90,6 +97,9 @@ namespace Celine::Lean
 
                 // And this launch too.
                 startIfEnabled();
+
+                if (onChecksChanged)
+                    onChecksChanged (true);
             });
     }
 
@@ -101,17 +111,25 @@ namespace Celine::Lean
 
         const auto name = UpdateCheck::productName();
 
-        openPrompt = showPrompt (
+        openPrompt = skin.showPrompt (
             &editor, name + " update", "Update available",
             name + " " + version + " is out. You have " + UpdateCheck::installedVersion() + ".",
             { "Download", "Remind me later", "Turn off update checks" },
-            [] (int choice)
+            [this] (int choice)
             {
+                // `this` is safe: the prompt goes before this does (see the destructor), and
+                // closing it then answers -1, which touches nothing.
+
                 // The releases page rather than a file: the right download depends on the machine.
                 if (choice == 0)
                     UpdateCheck::releasesPage().launchInDefaultBrowser();
                 else if (choice == 2)
+                {
                     UpdateCheck::Preferences().setEnabled (false);
+
+                    if (onChecksChanged)
+                        onChecksChanged (false);
+                }
 
                 // "Remind me later", or closing it, does nothing: the next launch asks again.
             });
