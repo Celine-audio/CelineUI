@@ -94,7 +94,8 @@ namespace Celine::Lean
         alike: a rule under a band `height` tall, the house mark (`logo`, already tinted; nothing
         is drawn for it when null), a hairline, and the product's name in heavy spaced capitals.
         The band's ground is the caller's: it is `phWindow` behind everything. */
-    void drawMasthead (juce::Graphics&, float width, float height, const juce::Drawable* logo);
+    void drawMasthead (juce::Graphics&, float width, float height, const juce::Drawable* logo,
+                       const juce::String& title = {});
 
     /** The design's mono values and labels are upper-case: "7.0 CM", "0.34 S", "CÉLINE AUDIO".
         Not `toUpperCase` alone, which leaves an accented letter as it was in some locales. */

@@ -105,7 +105,8 @@ namespace Celine::Lean
         glyphs.draw (g);
     }
 
-    void drawMasthead (juce::Graphics& g, float width, float height, const juce::Drawable* logo)
+    void drawMasthead (juce::Graphics& g, float width, float height, const juce::Drawable* logo,
+                       const juce::String& title)
     {
         g.setColour (Theme::phControl());
         g.fillRect (0.0f, height - 1.0f, width, 1.0f);
@@ -123,7 +124,8 @@ namespace Celine::Lean
         g.fillRect (x, height * 0.5f - 9.0f, 1.0f, 18.0f);
         x += 15.0f;
 
-        text (g, upper (JucePlugin_Name), { x, 0.0f, width - x - 12.0f, height }, spaced (heavy (15.0f), 3.0f), Theme::phInk());
+        const auto name = title.isNotEmpty() ? title : juce::String (JucePlugin_Name);
+        text (g, upper (name), { x, 0.0f, width - x - 12.0f, height }, spaced (heavy (15.0f), 3.0f), Theme::phInk());
     }
 
     juce::String upper (const juce::String& s)
