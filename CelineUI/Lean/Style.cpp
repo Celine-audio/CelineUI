@@ -1,5 +1,6 @@
 #include "Style.h"
 
+#include <CelineUI/HouseOverrides.h>
 #include <BinaryData.h>
 
 namespace Celine::Lean
@@ -124,7 +125,7 @@ namespace Celine::Lean
         g.fillRect (x, height * 0.5f - 9.0f, 1.0f, 18.0f);
         x += 15.0f;
 
-        const auto name = title.isNotEmpty() ? title : juce::String (JucePlugin_Name);
+        const auto name = title.isNotEmpty() ? title : juce::String::fromUTF8 (CELINE_PLUGIN_MASTHEAD_TITLE);
         text (g, upper (name), { x, 0.0f, width - x - 12.0f, height }, spaced (heavy (15.0f), 3.0f), Theme::phInk());
     }
 

@@ -39,3 +39,9 @@
 #ifndef CELINE_PLUGIN_FONT_LOGO
   #define CELINE_PLUGIN_FONT_LOGO "NicoMoji-Regular.ttf"
 #endif
+
+/** The name shown beside the house mark in LEAN's masthead (toolbar, About, Theme, prompts).
+    Defaults to JucePlugin_Name when left unset. */
+#ifndef CELINE_PLUGIN_MASTHEAD_TITLE
+  #define CELINE_PLUGIN_MASTHEAD_TITLE JucePlugin_Name
+#endif
