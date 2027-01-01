@@ -109,6 +109,20 @@ void LeanLookAndFeel::applyPalette()
     // pixel of the menu either way, so opacity would change nothing on screen, but it would
     // change what the window is -- and PluginBasics pins this colour as transparent, because
     // a transparent window is the one the popup's own shadow handling was written against.
+    setColour (juce::ResizableWindow::backgroundColourId, phWindow());
+    setColour (juce::DocumentWindow::textColourId, phInk());
+
+    setColour (juce::TextButton::buttonColourId, phControl());
+    setColour (juce::TextButton::buttonOnColourId, phTrack());
+    setColour (juce::TextButton::textColourOffId, phInk());
+    setColour (juce::TextButton::textColourOnId, phInk());
+
+    setColour (juce::ToggleButton::textColourId, phInk());
+    setColour (juce::ToggleButton::tickDisabledColourId, phRule());
+
+    setColour (juce::Label::textColourId, phInk());
+    setColour (juce::Label::textWhenEditingColourId, phInk());
+
     setColour (juce::PopupMenu::backgroundColourId, juce::Colours::transparentBlack);
     setColour (juce::PopupMenu::textColourId, phDim());
     setColour (juce::PopupMenu::headerTextColourId, phFaint());
@@ -129,13 +143,24 @@ void LeanLookAndFeel::applyPalette()
     setColour (juce::ComboBox::textColourId, phInk());
     setColour (juce::ComboBox::arrowColourId, phDim());
 
+    setColour (juce::Slider::thumbColourId, phInk());
+    setColour (juce::Slider::backgroundColourId, phWell());
+    setColour (juce::Slider::rotarySliderOutlineColourId, phTrack());
+    setColour (juce::Slider::textBoxTextColourId, phInk());
+    setColour (juce::Slider::textBoxHighlightColourId, accent().withAlpha (0.4f));
+
     setColour (juce::ScrollBar::thumbColourId, phTrack());
 
     setColour (juce::TooltipWindow::backgroundColourId, phTile());
     setColour (juce::TooltipWindow::textColourId, phInk());
     setColour (juce::TooltipWindow::outlineColourId, phRule());
 
+    setColour (juce::ListBox::backgroundColourId, phWell());
+    setColour (juce::ListBox::outlineColourId, phRule());
+    setColour (juce::ListBox::textColourId, phInk());
+
     setColour (juce::AlertWindow::backgroundColourId, phTile());
+    setColour (juce::AlertWindow::textColourId, phInk());
     setColour (juce::AlertWindow::outlineColourId, phRule());
 }
 

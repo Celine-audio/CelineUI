@@ -223,11 +223,13 @@ namespace Celine::Lean
                     centreWithSize (getWidth(), getHeight());
 
                 // Without this the window opens behind the plugin in a host that keeps its own
-                // windows on top -- Ableton does -- and cannot then be reached.
-                setAlwaysOnTop (juce::WindowUtils::areThereAnyAlwaysOnTopWindows());
+                // windows on top -- Ableton does -- and cannot then be reached. Also follow the
+                // parent window directly when opening a prompt over an already-floating dialog.
+                const auto* parentTop = around != nullptr ? around->getTopLevelComponent() : nullptr;
+                setAlwaysOnTop ((parentTop != nullptr && parentTop->isAlwaysOnTop())
+                                || juce::WindowUtils::areThereAnyAlwaysOnTopWindows());
 
                 Theme::palette().addChangeListener (this);
-                setVisible (true);
             }
 
             ~Window() override
@@ -286,10 +288,31 @@ namespace Celine::Lean
         auto* window = new Window (title, page.release(), around, resizable);
 
         // Self-deleting once dismissed. Never a blocking loop: inside a host that is a hang.
+        // Become modal before showing so Component::internalBroughtToFront() treats this window
+        // as the foremost modal component instead of ordering a parent modal window back over it.
         window->enterModalState (true, nullptr, true);
+        window->toFront (true);
 
         if (content->isShowing())
             content->grabKeyboardFocus();
+
+        // When opened synchronously from a native close-button event (macOS windowShouldClose:)
+        // or a dismissing PopupMenu, AppKit / JUCE can finish activating the triggering window
+        // right after this returns. Re-assert foreground on the next message-loop pass while
+        // this window is still the foremost modal window.
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Window> (window)]
+        {
+            if (safe == nullptr || ! safe->isVisible())
+                return;
+
+            if (safe->isCurrentlyModal (true))
+            {
+                safe->toFront (true);
+
+                if (auto* pageContent = safe->getContentComponent(); pageContent != nullptr && pageContent->isShowing())
+                    pageContent->grabKeyboardFocus();
+            }
+        });
 
         return window;
     }
@@ -622,6 +645,114 @@ namespace Celine::Lean
         constexpr int hexWidth = 84;
         constexpr int swatchWidth = 40;
 
+        /** Shared roles owned by VITALO's chrome that LEAN replaces with its `ph*` greys.
+            Hidden from LEAN's theme editor so every row shown moves colours actually drawn on
+            screen, and kept mirrored from the `ph*` edits so exported `.celthm` files stay
+            cross-compatible with VITALO plugins and shared kit drawing. */
+        bool isLegacySharedRole (Theme::Role role) noexcept
+        {
+            static constexpr Theme::Role legacy[] {
+                Theme::Role::consoleBackground,
+                Theme::Role::background,
+                Theme::Role::line,
+                Theme::Role::headerBackground,
+                Theme::Role::headerText,
+                Theme::Role::graphText,
+                Theme::Role::grid,
+                Theme::Role::button,
+                Theme::Role::field,
+                Theme::Role::surface,
+                Theme::Role::surfaceBright,
+                Theme::Role::track,
+                Theme::Role::handle,
+                Theme::Role::text,
+                Theme::Role::textDim,
+                Theme::Role::comment,
+                Theme::Role::textDisabled,
+                Theme::Role::chrome
+            };
+
+            for (const auto candidate : legacy)
+                if (role == candidate)
+                    return true;
+
+            return false;
+        }
+
+        /** LEAN's own page greys, lifted to the top of the editor so the first rows visible are
+            the window, page, well, tile, control and ink colours the user actually sees. */
+        bool isLeanPageRole (Theme::Role role) noexcept
+        {
+            static constexpr Theme::Role pageRoles[] {
+                Theme::Role::phWindow,
+                Theme::Role::phPage,
+                Theme::Role::phWell,
+                Theme::Role::phTile,
+                Theme::Role::phControl,
+                Theme::Role::phTrack,
+                Theme::Role::phRule,
+                Theme::Role::phInk,
+                Theme::Role::phDim,
+                Theme::Role::phLabel,
+                Theme::Role::phFaint,
+                Theme::Role::phIndex,
+                Theme::Role::phFill
+            };
+
+            for (const auto candidate : pageRoles)
+                if (role == candidate)
+                    return true;
+
+            return false;
+        }
+
+        /** Applies an edit in LEAN's theme editor and mirrors `ph*` edits onto their paired
+            shared roles (see `CELINE_LEAN_SHARED_ROLE_VALUES` in `LeanThemeRoles.h`). */
+        void applyLeanRole (Theme::Role role, juce::Colour colour)
+        {
+            auto& palette = Theme::palette();
+            palette.set (role, colour);
+
+            struct Mirror { Theme::Role from, to; };
+            static constexpr Mirror mirrors[] {
+                { Theme::Role::phWindow,  Theme::Role::headerBackground },
+                { Theme::Role::phPage,    Theme::Role::consoleBackground },
+                { Theme::Role::phWell,    Theme::Role::background },
+                { Theme::Role::phWell,    Theme::Role::field },
+                { Theme::Role::phTile,    Theme::Role::chrome },
+                { Theme::Role::phControl, Theme::Role::button },
+                { Theme::Role::phControl, Theme::Role::surface },
+                { Theme::Role::phTrack,   Theme::Role::grid },
+                { Theme::Role::phTrack,   Theme::Role::surfaceBright },
+                { Theme::Role::phTrack,   Theme::Role::track },
+                { Theme::Role::phRule,    Theme::Role::line },
+                { Theme::Role::phInk,     Theme::Role::headerText },
+                { Theme::Role::phInk,     Theme::Role::handle },
+                { Theme::Role::phInk,     Theme::Role::text },
+                { Theme::Role::phDim,     Theme::Role::graphText },
+                { Theme::Role::phDim,     Theme::Role::textDim },
+                { Theme::Role::phLabel,   Theme::Role::comment },
+                { Theme::Role::phFaint,   Theme::Role::textDisabled }
+            };
+
+            for (const auto& pair : mirrors)
+                if (role == pair.from)
+                    palette.set (pair.to, colour);
+        }
+
+        /** Strictly 6 hex digits (optional `#`), for live preview while typing so typing the
+            first three characters of `#123456` does not flash `#112233`. */
+        bool parseLiveHex (const juce::String& raw, juce::Colour& out)
+        {
+            const auto digits = raw.trim().removeCharacters ("#").toLowerCase();
+
+            if (digits.length() != 6 || ! digits.containsOnly ("0123456789abcdef"))
+                return false;
+
+            out = juce::Colour (0xff000000u | (juce::uint32) digits.getHexValue32());
+            return true;
+        }
+
         /** The hex field's editor, which tells its row when it takes and gives up the keyboard, so
             the field's rule can say which one is being typed into. */
         struct HexEditor final : juce::TextEditor
@@ -662,8 +793,9 @@ namespace Celine::Lean
             hex.setBorder ({});
             hex.setIndents (0, 0);
             hex.setTooltip ("The colour as a hex value.");
+            hex.onTextChange = [this] { previewTypedText(); };
             hex.onReturnKey = [this] { commit(); };
-            hex.onEscapeKey = [this] { refresh(); hex.giveAwayKeyboardFocus(); };
+            hex.onEscapeKey = [this] { refresh (true); hex.giveAwayKeyboardFocus(); };
             hex.onFocusLost = [this] { applyTypedText(); };
             hex.onFocusChange = [this] (bool focused)
             {
@@ -679,17 +811,22 @@ namespace Celine::Lean
             addAndMakeVisible (hex);
 
             applyColours();
-            refresh();
+            refresh (true);
         }
 
         ~Row() override { clickAway.reset(); }
 
-        void refresh()
-        {
-            const auto shown = "#" + Theme::colour (role).toDisplayString (false).toLowerCase();
+        Theme::Role getRole() const noexcept { return role; }
 
-            if (hex.getText() != shown)
-                hex.setText (shown, juce::dontSendNotification);
+        void refresh (bool forceEditor = false)
+        {
+            if (forceEditor || ! hex.hasKeyboardFocus (true))
+            {
+                const auto shown = "#" + Theme::colour (role).toDisplayString (false).toLowerCase();
+
+                if (hex.getText() != shown)
+                    hex.setText (shown, juce::dontSendNotification);
+            }
 
             repaint();
         }
@@ -762,6 +899,14 @@ namespace Celine::Lean
             hex.giveAwayKeyboardFocus();
         }
 
+        void previewTypedText()
+        {
+            juce::Colour typed;
+
+            if (parseLiveHex (hex.getText(), typed) && typed != Theme::colour (role))
+                owner.setRoleColour (role, typed);
+        }
+
         void applyTypedText()
         {
             // Through the palette's own reader, so the field and a file accept the same spellings.
@@ -770,14 +915,9 @@ namespace Celine::Lean
             juce::Colour typed;
 
             if (Theme::Palette::parseColour (hex.getText(), typed) && typed != Theme::colour (role))
-            {
-                owner.editing = true;
-                Theme::palette().set (role, typed);
-                owner.editing = false;
-                owner.refreshRows();
-            }
+                owner.setRoleColour (role, typed);
 
-            refresh();
+            refresh (true);
         }
 
         Theme::Role role;
@@ -786,19 +926,34 @@ namespace Celine::Lean
         std::unique_ptr<ClickAway> clickAway;
     };
 
-    /** The rows, under a heading wherever the group changes, in the order ThemeRoles.h lists them
-        -- which is the file's order and the editor's at once, so a colour added there appears here
-        without anybody laying it out. */
+    /** The rows, under a heading wherever the group changes: LEAN's own page greys first, then
+        accents, states and the plugin's own groups, leaving out the VITALO-only shared roles that
+        LEAN does not paint with. */
     class ThemePage::List final : public juce::Component
     {
     public:
         explicit List (ThemePage& page)
         {
-            juce::String group;
+            std::vector<Theme::Role> ordered;
+            ordered.reserve (Theme::numRoles);
+
+            for (size_t i = 0; i < Theme::numRoles; ++i)
+                if (isLeanPageRole ((Theme::Role) i))
+                    ordered.push_back ((Theme::Role) i);
 
             for (size_t i = 0; i < Theme::numRoles; ++i)
             {
-                const juce::String rowGroup { Theme::info()[i].group };
+                const auto role = (Theme::Role) i;
+
+                if (! isLegacySharedRole (role) && ! isLeanPageRole (role))
+                    ordered.push_back (role);
+            }
+
+            juce::String group;
+
+            for (const auto role : ordered)
+            {
+                const juce::String rowGroup { Theme::info()[(size_t) role].group };
 
                 if (rowGroup != group)
                 {
@@ -806,7 +961,7 @@ namespace Celine::Lean
                     headings.push_back ({ upper (group), {} });
                 }
 
-                rows.push_back (std::make_unique<Row> ((Theme::Role) i, page));
+                rows.push_back (std::make_unique<Row> (role, page));
                 addAndMakeVisible (*rows.back());
             }
         }
@@ -817,9 +972,9 @@ namespace Celine::Lean
             size_t heading = 0;
             juce::String group;
 
-            for (size_t i = 0; i < rows.size(); ++i)
+            for (const auto& row : rows)
             {
-                const juce::String rowGroup { Theme::info()[i].group };
+                const juce::String rowGroup { Theme::info()[(size_t) row->getRole()].group };
 
                 if (rowGroup != group)
                 {
@@ -831,7 +986,7 @@ namespace Celine::Lean
                     y += Space::sectionHeader + Space::cell;
                 }
 
-                rows[i]->setBounds (0, y, width, Space::row);
+                row->setBounds (0, y, width, Space::row);
                 y += Space::row;
             }
 
@@ -844,10 +999,10 @@ namespace Celine::Lean
                 Sheet::drawHeading (g, heading.bounds.toFloat(), heading.text);
         }
 
-        void refresh()
+        void refresh (bool forceEditors = false)
         {
             for (auto& row : rows)
-                row->refresh();
+                row->refresh (forceEditors);
         }
 
     private:
@@ -890,12 +1045,43 @@ namespace Celine::Lean
 
     ThemePage::~ThemePage()
     {
-        // First: the picker is a desktop window of its own and would report to a page that is gone.
-        if (picker != nullptr)
-            picker->dismiss();
+        // Detach listener and lookAndFeel before dismissing: CallOutBox::dismiss() deletes
+        // asynchronously on the message loop, after this page and pickerLook are gone.
+        detachPicker();
+
+        if (closePrompt != nullptr)
+            closePrompt->exitModalState (0);
 
         Theme::palette().removeChangeListener (this);
         scroller.setViewedComponent (nullptr, false);
+    }
+
+    void ThemePage::detachPicker()
+    {
+        if (pickerSelector != nullptr)
+        {
+            pickerSelector->removeChangeListener (this);
+            pickerSelector->setLookAndFeel (nullptr);
+            pickerSelector = nullptr;
+        }
+
+        if (picker != nullptr)
+        {
+            picker->setLookAndFeel (nullptr);
+            picker->dismiss();
+            picker = nullptr;
+        }
+
+        picking = Theme::Role::count;
+    }
+
+    void ThemePage::setRoleColour (Theme::Role role, juce::Colour colour)
+    {
+        pinnedAside.clear();
+        editing = true;
+        applyLeanRole (role, colour);
+        editing = false;
+        refreshRows (false);
     }
 
     void ThemePage::layoutContent (juce::Rectangle<int> area, juce::Rectangle<int>)
@@ -904,21 +1090,33 @@ namespace Celine::Lean
         list->layOut (juce::jmax (1, area.getWidth() - scroller.getScrollBarThickness() - Space::inner));
     }
 
-    void ThemePage::refreshRows()
+    void ThemePage::refreshRows (bool forceEditors)
     {
-        list->refresh();
+        list->refresh (forceEditors);
 
-        // Only what needs saying: colours not yet kept. Nothing when there are none.
+        // Only what needs saying: colours not yet kept, or an explicit report just posted.
         const auto unsaved = Theme::palette().hasUnsavedChanges();
-        setAside (unsaved ? juce::String ("Unsaved changes") : juce::String(), unsaved);
+
+        if (pinnedAside.isNotEmpty())
+        {
+            setAside (pinnedAside, pinnedAsideEmphasised);
+            pinnedAside.clear();
+            pinnedAsideEmphasised = false;
+        }
+        else
+        {
+            setAside (unsaved ? juce::String ("Unsaved changes") : juce::String(), unsaved);
+        }
 
         // Lit only while there is something to keep.
         saveButton->setEnabled (unsaved);
     }
 
-    void ThemePage::report (const juce::String& message)
+    void ThemePage::report (const juce::String& message, bool emphasised)
     {
-        setAside (message);
+        pinnedAside = message;
+        pinnedAsideEmphasised = emphasised;
+        setAside (message, emphasised);
     }
 
     void ThemePage::changeListenerCallback (juce::ChangeBroadcaster* source)
@@ -928,28 +1126,34 @@ namespace Celine::Lean
         if (auto* selector = dynamic_cast<juce::ColourSelector*> (source))
         {
             if (picking != Theme::Role::count)
-            {
-                editing = true;
-                Theme::palette().set (picking, selector->getCurrentColour().withAlpha (1.0f));
-                editing = false;
-            }
+                setRoleColour (picking, selector->getCurrentColour().withAlpha (1.0f));
 
-            refreshRows();
             return;
         }
 
         pickerLook.applyPalette();
 
+        if (pickerSelector != nullptr)
+        {
+            pickerSelector->setColour (juce::ColourSelector::labelTextColourId, Theme::phInk());
+            pickerSelector->sendLookAndFeelChange();
+            pickerSelector->repaint();
+        }
+
+        if (picker != nullptr)
+            picker->repaint();
+
         // Its own edits already show; anything else -- a file, a reset, another window -- means
         // the rows are out of date.
         if (! editing)
-            refreshRows();
+            refreshRows (false);
 
         repaint();
     }
 
     void ThemePage::openPickerFor (Theme::Role role, juce::Rectangle<int> swatchOnScreen)
     {
+        detachPicker();
         picking = role;
 
         auto selector = std::make_unique<juce::ColourSelector> (juce::ColourSelector::showColourAtTop
@@ -966,11 +1170,15 @@ namespace Celine::Lean
         selector->setColour (juce::ColourSelector::backgroundColourId, juce::Colours::transparentBlack);
         selector->setColour (juce::ColourSelector::labelTextColourId, Theme::phInk());
         selector->addChangeListener (this);
+        pickerSelector = selector.get();
 
         picker = &juce::CallOutBox::launchAsynchronously (std::move (selector), swatchOnScreen, nullptr);
 
         if (picker != nullptr)
+        {
             picker->setLookAndFeel (&pickerLook);
+            picker->toFront (true);
+        }
 
         repaint();
         scroller.repaint();
@@ -984,13 +1192,21 @@ namespace Celine::Lean
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                               [safe = juce::Component::SafePointer<ThemePage> (this)] (const juce::FileChooser& browser)
                               {
-                                  const auto file = browser.getResult();
-
-                                  if (safe == nullptr || ! file.existsAsFile())
+                                  if (safe == nullptr)
                                       return;
 
+                                  if (auto* top = safe->getTopLevelComponent())
+                                      top->toFront (true);
+
+                                  const auto file = browser.getResult();
+
+                                  if (! file.existsAsFile())
+                                      return;
+
+                                  juce::Component::unfocusAllComponents();
                                   const auto result = Theme::palette().loadFrom (file);
                                   safe->report (result.wasOk() ? "Loaded " + file.getFileName() : result.getErrorMessage());
+                                  safe->refreshRows (true);
                               });
     }
 
@@ -1009,27 +1225,39 @@ namespace Celine::Lean
                                   | juce::FileBrowserComponent::warnAboutOverwriting,
                               [safe = juce::Component::SafePointer<ThemePage> (this)] (const juce::FileChooser& browser)
                               {
-                                  const auto file = browser.getResult();
-
-                                  if (safe == nullptr || file.getFullPathName().isEmpty())
+                                  if (safe == nullptr)
                                       return;
 
-                                  // The file's name becomes the theme's, so it comes back carrying it.
-                                  Theme::palette().setName (file.getFileNameWithoutExtension());
+                                  if (auto* top = safe->getTopLevelComponent())
+                                      top->toFront (true);
 
-                                  const auto result = Theme::palette().saveTo (file);
-                                  safe->report (result.wasOk() ? "Saved " + file.getFileName() : result.getErrorMessage());
+                                  const auto file = browser.getResult();
+
+                                  if (file.getFullPathName().isEmpty())
+                                      return;
+
+                                  // Write the exported filename as the theme's name without dirtying
+                                  // the live palette's unsaved state.
+                                  auto data = Theme::palette().toVar();
+
+                                  if (auto* obj = data.getDynamicObject())
+                                      obj->setProperty ("name", file.getFileNameWithoutExtension());
+
+                                  const bool ok = file.getParentDirectory().createDirectory()
+                                               && file.replaceWithText (juce::JSON::toString (data, false, 6));
+                                  safe->report (ok ? "Saved " + file.getFileName() : "That file could not be written to.");
                               });
     }
 
     bool ThemePage::saveTheme()
     {
+        pinnedAside.clear();
         const auto result = Theme::palette().store();
-        refreshRows();
+        refreshRows (false);
 
         // After the refresh, which would otherwise write over the reason.
         if (result.failed())
-            report (result.getErrorMessage());
+            report (result.getErrorMessage(), true);
 
         return result.wasOk();
     }
@@ -1037,39 +1265,52 @@ namespace Celine::Lean
     void ThemePage::resetTheme()
     {
         // An edit like any other: it changes what is on screen, and SAVE is still what writes it.
+        juce::Component::unfocusAllComponents();
+        pinnedAside.clear();
         Theme::palette().reset();
-        refreshRows();
+        refreshRows (true);
     }
 
     void ThemePage::confirmClose (std::function<void (bool)> decided)
     {
+        detachPicker();
+
         if (! Theme::palette().hasUnsavedChanges())
         {
             decided (true);
             return;
         }
 
-        showPrompt (this, "Theme", "Unsaved theme",
-                    "The theme has been changed and not saved. Closing without saving will discard the changes.",
-                    { "Save", "Discard", "Cancel" },
-                    [safe = juce::Component::SafePointer<ThemePage> (this), decided] (int chosen)
-                    {
-                        if (safe == nullptr)
-                            return;
+        if (closePrompt != nullptr)
+        {
+            closePrompt->toFront (true);
+            decided (false);
+            return;
+        }
 
-                        if (chosen == 0)
-                        {
-                            // A save that failed is no reason to close: that would discard the very
-                            // colours just asked to be kept. The window stays, the reason beside its title.
-                            decided (safe->saveTheme());
-                            return;
-                        }
+        closePrompt = showPrompt (this, "Theme", "Unsaved theme",
+                                  "The theme has been changed and not saved. Closing without saving will discard the changes.",
+                                  { "Save", "Discard", "Cancel" },
+                                  [safe = juce::Component::SafePointer<ThemePage> (this), decided] (int chosen)
+                                  {
+                                      if (safe == nullptr)
+                                          return;
 
-                        if (chosen == 1)
-                            Theme::palette().revert();   // back to the last saved theme
+                                      safe->closePrompt = nullptr;
 
-                        decided (chosen == 1);
-                    });
+                                      if (chosen == 0)
+                                      {
+                                          // A save that failed is no reason to close: that would discard the very
+                                          // colours just asked to be kept. The window stays, the reason beside its title.
+                                          decided (safe->saveTheme());
+                                          return;
+                                      }
+
+                                      if (chosen == 1)
+                                          Theme::palette().revert();   // back to the last saved theme
+
+                                      decided (chosen == 1);
+                                  });
     }
 
     void showThemeWindow (juce::Component* around)

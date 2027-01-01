@@ -365,7 +365,10 @@ void ThemePanel::openPickerFor (Theme::Role role, juce::Rectangle<int> swatchOnS
                                                       swatchOnScreen, nullptr);
 
     if (picker != nullptr)
+    {
         picker->setLookAndFeel (&lookAndFeel);
+        picker->toFront (true);
+    }
 }
 
 //==============================================================================
@@ -617,9 +620,9 @@ namespace
             // own windows on top -- Ableton does -- and there is then no way to reach it
             // except by closing the plugin. DialogWindow::LaunchOptions does this for
             // you, which is exactly what was lost by building the window by hand.
-            setAlwaysOnTop (juce::WindowUtils::areThereAnyAlwaysOnTopWindows());
-
-            setVisible (true);
+            const auto* parentTop = around != nullptr ? around->getTopLevelComponent() : nullptr;
+            setAlwaysOnTop ((parentTop != nullptr && parentTop->isAlwaysOnTop())
+                            || juce::WindowUtils::areThereAnyAlwaysOnTopWindows());
         }
 
         void closeButtonPressed() override
@@ -648,7 +651,15 @@ void showThemeWindow (juce::Component* associatedComponent)
     auto* window = new ThemeWindow (panel, associatedComponent);
 
     // Self-deleting once dismissed, which is what launchAsync used to do for us.
+    // Enter modal state before showing so the window is not ordered behind another modal window.
     window->enterModalState (true, nullptr, true);
+    window->toFront (true);
+
+    juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<ThemeWindow> (window)]
+    {
+        if (safe != nullptr && safe->isVisible() && safe->isCurrentlyModal (true))
+            safe->toFront (true);
+    });
 
     panel->close.onClick = [window] { window->closeButtonPressed(); };
 }

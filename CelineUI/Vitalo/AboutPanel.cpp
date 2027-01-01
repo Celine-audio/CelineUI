@@ -417,7 +417,16 @@ void showAboutWindow (juce::Component* associatedComponent)
     // The window, not the content: a DialogWindow sizes itself around whatever it is
     // given, so a constraint set on the panel alone is one the drag never consults.
     if (window != nullptr)
+    {
         window->setResizeLimits (AboutPanel::minimumWidth, AboutPanel::minimumHeight, 1100, 1300);
+        window->toFront (true);
+
+        juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::DialogWindow> (window)]
+        {
+            if (safe != nullptr && safe->isVisible() && safe->isCurrentlyModal (true))
+                safe->toFront (true);
+        });
+    }
 
     const juce::Component::SafePointer<juce::DialogWindow> dialog (window);
 

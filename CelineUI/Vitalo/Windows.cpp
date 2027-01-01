@@ -19,6 +19,19 @@ namespace Celine::Vitalo
         options.content.setOwned (new PromptPanel (sectionTitle, message, choices, std::move (onChoice)));
 
         // Async and self-deleting: a modal loop inside a host is how you hang a DAW.
-        return options.launchAsync();
+        auto* window = options.launchAsync();
+
+        if (window != nullptr)
+        {
+            window->toFront (true);
+
+            juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<juce::DialogWindow> (window)]
+            {
+                if (safe != nullptr && safe->isVisible() && safe->isCurrentlyModal (true))
+                    safe->toFront (true);
+            });
+        }
+
+        return window;
     }
 }

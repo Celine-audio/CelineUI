@@ -212,13 +212,15 @@ namespace Celine::Lean
         class List;
 
         void openPickerFor (Celine::Theme::Role, juce::Rectangle<int> swatchOnScreen);
+        void detachPicker();
+        void setRoleColour (Celine::Theme::Role, juce::Colour);
         void importTheme();
         void exportTheme();
         bool saveTheme();
         void resetTheme();
 
-        void refreshRows();
-        void report (const juce::String& message);
+        void refreshRows (bool forceEditors = false);
+        void report (const juce::String& message, bool emphasised = false);
         void changeListenerCallback (juce::ChangeBroadcaster*) override;
 
         std::unique_ptr<List> list;
@@ -228,10 +230,17 @@ namespace Celine::Lean
 
         Celine::Theme::Role picking = Celine::Theme::Role::count;
         juce::Component::SafePointer<juce::CallOutBox> picker;
+        juce::Component::SafePointer<juce::ColourSelector> pickerSelector;
+        juce::Component::SafePointer<juce::DocumentWindow> closePrompt;
         std::unique_ptr<juce::FileChooser> chooser;
 
         // The picker is a desktop window of its own and inherits no look; it borrows this one.
         PluginLookAndFeel pickerLook;
+
+        /** Held across the next refreshRows() so an explicit status report ("Loaded ...") is not
+            immediately wiped by the asynchronous palette change notification that triggered it. */
+        juce::String pinnedAside;
+        bool pinnedAsideEmphasised = false;
 
         /** True while this page is the one writing to the palette, so its own change does not
             send it round rebuilding the rows it has just edited. */

@@ -157,3 +157,134 @@ TEST_CASE ("A question is answered once, and closing it is an answer", "[ui][win
     CHECK (closed);
     CHECK (answers == juce::Array<int> { -1 });
 }
+
+TEST_CASE ("ThemePage lists LEAN roles first, mirrors edits live, and updates while typing hex", "[ui][windows][theme]")
+{
+    using namespace Celine::Theme;
+
+    const auto suiteFile = Palette::storedFile();
+    const auto tempFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("celine-lean-theme-live-test.celthm");
+    tempFile.deleteFile();
+    Palette::useFileForTesting (tempFile);
+
+    const struct Cleanup
+    {
+        juce::File orig, tmp;
+        ~Cleanup()
+        {
+            palette().reset();
+            Palette::useFileForTesting (orig);
+            tmp.deleteFile();
+        }
+    } cleanup { suiteFile, tempFile };
+
+    const auto flushAsync = []
+    {
+        bool done = false;
+        juce::MessageManager::callAsync ([&done] { done = true; });
+        const auto deadline = juce::Time::getMillisecondCounter() + 2000;
+
+        while (! done && juce::Time::getMillisecondCounter() < deadline)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    };
+
+    palette().reset();
+    palette().store();
+    palette().dispatchPendingMessages();
+    flushAsync();
+    REQUIRE_FALSE (palette().hasUnsavedChanges());
+
+    Shown<Celine::Lean::ThemePage> theme;
+
+    // Find every TextEditor inside the theme list: the first row must be phWindow ("Window"),
+    // not a legacy VITALO shared role, and the count must omit the 18 VITALO-only shared roles.
+    std::vector<juce::TextEditor*> editors;
+    std::function<void (juce::Component&)> collectEditors = [&] (juce::Component& c)
+    {
+        if (auto* ed = dynamic_cast<juce::TextEditor*> (&c))
+            editors.push_back (ed);
+
+        for (auto* child : c.getChildren())
+            collectEditors (*child);
+    };
+    collectEditors (theme.page);
+
+    REQUIRE (editors.size() == numRoles - 18);
+
+    // First row corresponds to phWindow: typing a 6-digit hex updates phWindow AND its paired
+    // legacy role (headerBackground) immediately without pressing Return.
+    const auto shippedWindowHex = "#" + juce::Colour (info()[(size_t) Role::phWindow].shipped).toDisplayString (false).toLowerCase();
+    CHECK (editors.front()->getText() == shippedWindowHex);
+
+    editors.front()->setText ("#243546", true);
+    flushAsync();
+
+    CHECK (palette().get (Role::phWindow) == juce::Colour (0xff243546));
+    CHECK (palette().get (Role::headerBackground) == juce::Colour (0xff243546));
+    CHECK (palette().hasUnsavedChanges());
+
+    // Typing a partial 3-digit prefix must NOT flash an expanded 3-digit colour mid-typing.
+    editors.front()->setText ("#abc", true);
+    flushAsync();
+    CHECK (palette().get (Role::phWindow) == juce::Colour (0xff243546));
+
+    // Pressing Return commits valid 3-digit shorthand as well.
+    if (editors.front()->onReturnKey)
+        editors.front()->onReturnKey();
+
+    CHECK (palette().get (Role::phWindow) == juce::Colour (0xffaabbcc));
+    CHECK (palette().get (Role::headerBackground) == juce::Colour (0xffaabbcc));
+}
+
+TEST_CASE ("ThemePage confirmClose does not stack duplicate prompts", "[ui][windows]")
+{
+    if (juce::Desktop::getInstance().getDisplays().displays.isEmpty())
+        return;
+
+    using namespace Celine::Theme;
+
+    const auto suiteFile = Palette::storedFile();
+    const auto tempFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                              .getChildFile ("celine-lean-theme-close-test.celthm");
+    tempFile.deleteFile();
+    Palette::useFileForTesting (tempFile);
+
+    const struct Cleanup
+    {
+        juce::File orig, tmp;
+        ~Cleanup()
+        {
+            juce::ModalComponentManager::getInstance()->cancelAllModalComponents();
+            palette().reset();
+            Palette::useFileForTesting (orig);
+            tmp.deleteFile();
+        }
+    } cleanup { suiteFile, tempFile };
+
+    palette().reset();
+    palette().store();
+    palette().set (Role::phPage, juce::Colour (0xff334455));
+    REQUIRE (palette().hasUnsavedChanges());
+
+    auto* themeWin = Celine::Lean::openWindow ("Theme", std::make_unique<Celine::Lean::ThemePage>(), nullptr, true);
+    REQUIRE (themeWin != nullptr);
+    CHECK (themeWin->isCurrentlyModal (true));
+
+    // Closing with unsaved changes opens the prompt on top of the theme window as the new
+    // foremost modal component (never buried behind it).
+    themeWin->closeButtonPressed();
+    auto* prompt = juce::Component::getCurrentlyModalComponent();
+    REQUIRE (prompt != nullptr);
+    CHECK (prompt != themeWin);
+    CHECK (prompt->isVisible());
+    CHECK (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 2);
+
+    // Clicking close a second time must not stack a third modal prompt.
+    themeWin->closeButtonPressed();
+    CHECK (juce::ModalComponentManager::getInstance()->getNumModalComponents() == 2);
+    CHECK (juce::Component::getCurrentlyModalComponent() == prompt);
+
+    juce::ModalComponentManager::getInstance()->cancelAllModalComponents();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+}
